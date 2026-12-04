@@ -1,0 +1,11 @@
+{
+  "atualizado_em": "2026-12-04",
+  "regra": "Melhoria feita aqui chega em todo app que usa /latest/. Quem precisa de estabilidade fixa a versão.",
+  "modulos": [
+    {"codigo": "white_label", "nome": "A8 White Label", "versao": "1.0.0",
+     "latest": "/modulos/white-label/latest/white-label.js", "fixa": "/modulos/white-label/1.0.0/white-label.js",
+     "global": "A8WhiteLabel", "quebra_compatibilidade": false},
+    {"codigo": "diagnostico", "nome": "A8 Diagnóstico", "versao": "1.0.0",
+     "latest": "/modulos/diagnostico/diagnostico.js", "global": "A8Diagnostico", "quebra_compatibilidade": false}
+  ]
+}
