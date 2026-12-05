@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cadastro | A8 Assessor</title>
+<meta name="description" content="Cadastre-se no A8 Assessor: 7 dias grátis, ativação na hora pelo WhatsApp e kit de marca grátis para a sua empresa.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://a8company.com.br/sistemas/assessor/cadastro/">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{--k:#0C0C0E;--k2:#141417;--g:#4DFF3B;--m:#A6A6AE}*{box-sizing:border-box;margin:0;padding:0}body{background:var(--k);color:#fff;font-family:Inter,system-ui,sans-serif;line-height:1.6}a{color:inherit;text-decoration:none}.w{max-width:760px;margin:0 auto;padding:0 24px}h1,h2,h3,.lg{font-family:Montserrat,sans-serif;line-height:1.1}header{border-bottom:1px solid #1d1d22}header .w{display:flex;justify-content:space-between;align-items:center;height:68px;max-width:1100px}.lg{font-weight:900;font-size:26px}.lg span{color:var(--g)}.lg small{font-size:11px;letter-spacing:.25em;color:var(--m)}.b{display:inline-block;background:var(--g);color:var(--k);font-family:Montserrat;font-weight:800;padding:14px 24px;border-radius:999px;border:0;font-size:16px;cursor:pointer}.b:disabled{opacity:.5;cursor:wait}
+main{padding:56px 0 80px}h1{font-size:clamp(30px,5vw,46px);font-weight:900;margin-bottom:12px}.sub{color:var(--m);margin-bottom:32px}
+form{display:grid;gap:18px}fieldset{border:1px solid #24242a;border-radius:16px;padding:22px;display:grid;gap:14px}legend{font-family:Montserrat;font-weight:800;padding:0 8px;color:var(--g);font-size:13px;letter-spacing:.15em;text-transform:uppercase}
+label{display:grid;gap:6px;font-size:14px;font-weight:600}label small{color:var(--m);font-weight:400}input,select,textarea{background:#0f0f12;border:1px solid #2a2a30;border-radius:10px;color:#fff;padding:12px 14px;font:inherit}input:focus,select:focus,textarea:focus{outline:2px solid var(--g);border-color:transparent}
+.planos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.pl{border:2px solid #24242a;border-radius:14px;padding:16px;cursor:pointer;display:block}.pl input{display:none}.pl:has(input:checked){border-color:var(--g);background:rgba(77,255,59,.06)}.pl b{font-family:Montserrat;font-size:18px}.pl .p{font-size:22px;font-weight:800;color:var(--g)}.pl span{display:block;color:var(--m);font-size:13px}
+.ck{display:flex;gap:10px;align-items:flex-start;font-weight:400}.ck input{margin-top:5px}.isca{position:absolute;left:-9999px}.emp{display:none}.emp.on{display:grid}
+.msg{border-radius:12px;padding:16px;display:none}.msg.erro{display:block;background:#2a1010;border:1px solid #ff5a5a}.ok{display:none;text-align:center;border:1px solid var(--g);border-radius:16px;padding:32px}.ok h2{font-size:28px;margin-bottom:12px}.cod{font-family:Montserrat;font-size:40px;font-weight:900;color:var(--g);letter-spacing:.15em;margin:12px 0}
+footer{border-top:1px solid #1d1d22;padding:30px 0;color:var(--m);font-size:13px}footer a{color:var(--g)}</style></head><body>
+<header><div class="w"><a class="lg" href="https://a8company.com.br/">A<span>8</span> <small>COMPANY</small></a><a href="/sistemas/assessor/" style="color:var(--m);font-size:14px">← Voltar</a></div></header>
+<main><div class="w">
+<h1>Comece seu A8 Assessor</h1>
+<p class="sub">7 dias grátis · ativação na hora pelo WhatsApp · sem cartão agora · cancele quando quiser.</p>
+
+<form id="f" novalidate>
+  <fieldset><legend>1 · Plano</legend>
+    <div class="planos">
+      <label class="pl"><input type="radio" name="plano" value="assessor-pessoal"><b>Pessoal</b><div class="p">R$ 29,90/mês</div><span>Agenda, tarefas, lembretes e gastos por texto, áudio e foto.</span></label>
+      <label class="pl"><input type="radio" name="plano" value="assessor-profissional" checked><b>Pessoal + Empresa</b><div class="p">R$ 79,90/mês</div><span>2 contas no mesmo lugar: pessoal e empresa (2 centros de custo) + kit de marca grátis.</span></label>
+    </div>
+    <p style="font-size:13px;color:var(--m)">Tem várias empresas? <a href="https://wa.me/5516996381102?text=Quero%20o%20plano%20Empres%C3%A1rio%20do%20A8%20Assessor" target="_blank" rel="noopener" style="color:var(--g)">Fale com a gente sobre o plano Empresário</a>.</p>
+  </fieldset>
+
+  <fieldset><legend>2 · Seus dados</legend>
+    <label>Seu nome<input name="nome" autocomplete="name" required maxlength="80"></label>
+    <label>Celular com WhatsApp <small>é por ele que você vai falar com o assessor</small><input name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(16) 99999-9999" required></label>
+    <label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="120"></label>
+  </fieldset>
+
+  <fieldset class="emp on" id="emp"><legend>3 · Sua empresa</legend>
+    <label>Nome da empresa<input name="nome_empresa" maxlength="80"></label>
+    <label>Ramo <small>ex.: barbearia, loja de roupas, oficina</small><input name="ramo" maxlength="60" list="ramos"></label>
+    <datalist id="ramos"><option>barbearia</option><option>salão de beleza</option><option>loja de roupas</option><option>restaurante</option><option>oficina mecânica</option><option>clínica</option><option>prestador de serviços</option></datalist>
+    <label>Cidade<input name="cidade" maxlength="80" autocomplete="address-level2"></label>
+    <p style="font-size:14px;color:var(--m)">🎁 Para o seu <b style="color:#fff">kit de marca grátis</b> (história da marca + manual simples), conte um pouco:</p>
+    <label>Como a empresa nasceu? <small>opcional, 1 ou 2 frases</small><textarea name="historia" rows="3" maxlength="600"></textarea></label>
+    <label>Cores que você gosta <small>opcional</small><input name="cores" maxlength="120" placeholder="ex.: preto e dourado"></label>
+  </fieldset>
+
+  <fieldset><legend>4 · Combinado</legend>
+    <label class="ck"><input type="checkbox" name="aceite" required> <span>Li e aceito os <a href="/sistemas/assessor/termos/" target="_blank" style="color:var(--g)">Termos de Uso</a> e a <a href="/sistemas/assessor/privacidade/" target="_blank" style="color:var(--g)">Política de Privacidade</a>.</span></label>
+    <label class="ck"><input type="checkbox" name="marketing"> <span>Quero receber novidades e ofertas da A8 Company (opcional).</span></label>
+  </fieldset>
+  <input class="isca" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="msg" id="msg" role="alert"></div>
+  <button class="b" id="btn" type="submit">Criar meu assessor →</button>
+</form>
+
+<div class="ok" id="ok" aria-live="polite">
+  <h2>Falta só um passo! ✅</h2>
+  <p id="okmsg"></p>
+  <div class="cod" id="cod"></div>
+  <a class="b" id="wa" href="#" target="_blank" rel="noopener">Abrir o WhatsApp e ativar →</a>
+  <p style="font-size:13px;color:var(--m);margin-top:16px">O WhatsApp abre com a mensagem pronta. É só enviar.</p>
+</div>
+</div></main>
+<footer><div class="w">A8 Company · <a href="/sistemas/assessor/termos/">Termos</a> · <a href="/sistemas/assessor/privacidade/">Privacidade</a></div></footer>
+<script>
+(function(){
+  var URL_CADASTRO="https://koxormltidkmdwxgqbsm.supabase.co/functions/v1/assessor-cadastro";
+  var f=document.getElementById("f"),emp=document.getElementById("emp"),msg=document.getElementById("msg"),btn=document.getElementById("btn");
+  function plano(){var r=f.querySelector('input[name=plano]:checked');return r?r.value:"";}
+  function atualiza(){emp.classList.toggle("on",plano()==="assessor-profissional");}
+  f.addEventListener("change",atualiza);atualiza();
+  f.addEventListener("submit",function(e){
+    e.preventDefault();msg.className="msg";
+    var d={plano:plano(),nome:f.nome.value,telefone:f.telefone.value,email:f.email.value,aceite:f.aceite.checked,marketing:f.marketing.checked,site:f.site.value};
+    if(d.plano==="assessor-profissional"){d.uso="ambos";d.nome_empresa=f.nome_empresa.value;d.ramo=f.ramo.value;d.cidade=f.cidade.value;d.historia=f.historia.value;d.cores=f.cores.value;}else{d.uso="pessoal";}
+    btn.disabled=true;btn.textContent="Criando…";
+    fetch(URL_CADASTRO,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if(!j.ok){msg.textContent=j.erro||"Não deu certo. Confira os dados.";msg.className="msg erro";return;}
+        f.style.display="none";document.getElementById("ok").style.display="block";
+        document.getElementById("okmsg").textContent=j.mensagem||"";
+        document.getElementById("cod").textContent=j.codigo?("ATIVAR "+j.codigo):"";
+        if(j.whatsapp)document.getElementById("wa").href=j.whatsapp;else document.getElementById("wa").style.display="none";
+        window.scrollTo(0,0);
+      })
+      .catch(function(){msg.textContent="Sem conexão agora. Tente de novo em instantes.";msg.className="msg erro";})
+      .finally(function(){btn.disabled=false;btn.textContent="Criar meu assessor →";});
+  });
+})();
+</script>
+</body></html>
