@@ -1,4 +1,4 @@
-/* Módulo A8 White Label v1.0.0 — o app veste a marca do cliente (logo + cores) sozinho.
+/* Módulo A8 White Label v1.0.1 — o app veste a marca do cliente (logo + cores) sozinho.
    Versão central: melhoria feita aqui chega em todo app que usa /latest/.
    Para travar numa versão estável, use /modulos/white-label/1.0.0/white-label.js.
 
@@ -13,7 +13,7 @@
    Não grava nada no navegador. */
 (function (g) {
   'use strict';
-  var VERSAO = '1.0.0';
+  var VERSAO = '1.0.1';
   var PADRAO = '#4DFF3B';
   var HEX = /^#?([0-9a-f]{6})$/i;
 
@@ -52,6 +52,7 @@
     return Math.round(hh) + ' ' + Math.round(s * 100) + '% ' + Math.round(l * 100) + '%';
   }
   function urlSegura(u) {
+    if (u == null || String(u).trim() === '') return null; /* 1.0.1: sem logo = sem imagem quebrada */
     try { var x = new URL(String(u), location.href); return x.protocol === 'https:' || x.protocol === 'http:' || x.protocol === 'data:' ? x.href : null; }
     catch (e) { return null; }
   }
