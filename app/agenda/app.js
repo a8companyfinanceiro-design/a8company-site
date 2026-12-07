@@ -111,6 +111,28 @@
         await servicosPadrao(id, nicho.value);
         toast('Pronto! Sua agenda está criada.'); iniciar();
       } }, 'Criar e começar')));
+    cartaoA8();
+  }
+
+  // ---------- A8: abrir o negócio de um cliente e convidar o dono (só o dono da A8 vê) ----------
+  async function cartaoA8() {
+    const r = await SB.rpc('agd_a8_sou_admin');
+    if (r.error || r.data !== true) return;
+    const nome = h('input', { placeholder: 'Ex.: Barbearia Santiago' });
+    const nicho = h('select', null, Object.entries(NICHOS).map(([k, v]) => h('option', { value: k }, v)));
+    const plano = h('select', null, Object.entries(PLANOS).map(([k, v]) => h('option', { value: k, selected: k === 'equipe' }, v)));
+    const email = h('input', { type: 'email', placeholder: 'email.do.dono@exemplo.com' });
+    const cidade = h('input', { placeholder: 'Araraquara' }), wa = h('input', { inputmode: 'tel', placeholder: '16 99999-9999' });
+    const saida = h('p', { class: 'mu' });
+    $app.append(h('div', { class: 'card' }, h('h3', null, 'A8 · Abrir negócio para um cliente'),
+      h('p', { class: 'mu' }, 'Cria a agenda com os serviços do ramo e convida o dono pelo e-mail. Ele entra em a8company.com.br/app/agenda, em "Primeiro acesso", com esse mesmo e-mail.'),
+      campo('Nome do negócio', nome), campo('Ramo', nicho), campo('Como trabalha', plano), campo('E-mail do dono', email), campo('Cidade', cidade), campo('WhatsApp do negócio', wa),
+      h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => {
+        if (!nome.value.trim() || !email.value.trim()) return toast('Preencha o nome do negócio e o e-mail do dono.');
+        const j = await rpc('agd_a8_abrir_negocio', { p_nome: nome.value, p_nicho: nicho.value, p_plano: plano.value, p_email_dono: email.value, p_cidade: cidade.value, p_whatsapp: so(wa.value) });
+        saida.textContent = j && j.situacao ? j.situacao : 'Pronto.';
+        toast('Negócio criado.');
+      } }, 'Criar e convidar o dono'), saida));
   }
 
   // serviços de partida por ramo (o dono edita depois)
