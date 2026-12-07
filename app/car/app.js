@@ -1,0 +1,276 @@
+/* A8 Car — gestão de revenda de veículos (white label por cadastro).
+   Usa as funções car_* do banco A8. Só a chave pública fica aqui; quem pode o quê é decidido pelas regras do banco
+   (o vendedor não vê custo nem preço mínimo; uma revenda nunca vê a outra). Texto sempre por textContent. */
+(function () {
+  'use strict';
+  const SB = supabase.createClient('https://koxormltidkmdwxgqbsm.supabase.co', 'sb_publishable_J7Ps1yZ4BPvFMof7coAAuQ_xO4I5QIe');
+  const TZ = 'America/Sao_Paulo';
+  const STATUS = { avaliado: 'Avaliado', antifraude_ok: 'Antifraude ok', contrato_assinado: 'Contrato assinado', preparacao: 'Preparação', renave: 'Renave',
+    publicado: 'Publicado', em_disputa: 'Em disputa', reservado: 'Reservado', vendido: 'Vendido', transferido: 'Transferido', recusado: 'Recusado', devolvido: 'Devolvido' };
+  const PAPEL = { admin_tenant: 'Dono / administrador', gestor_unidade: 'Gestor', vendedor: 'Vendedor' };
+  const LEAD = { novo: 'Novo', agendado: 'Avaliação marcada', avaliado: 'Avaliado', convertido: 'Virou carro', perdido: 'Perdido' };
+  const PORTAS = ['Consulta de débitos e restrições', 'Roubo e furto', 'Leilão e sinistro', 'Conferência de chassi e motor', 'Documento do dono confere'];
+  const DOCS_PROPRIO = [['crlv', 'CRLV'], ['renave_entrada', 'Renave de entrada']];
+  const DOCS_CONSIG = [['crlv', 'CRLV'], ['doc_dono', 'Documento do dono'], ['termo_entrega_chaves', 'Termo de entrega das chaves'],
+    ['renave_entrada', 'Renave de entrada'], ['conta_repasse', 'Conta para repasse'], ['autorizacao_imagem', 'Autorização de imagem']];
+  const st = { user: null, acesso: null, rev: null, aba: null };
+  const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $sair = document.getElementById('sair');
+
+  // ---------- utilidades ----------
+  function h(tag, attrs, ...filhos) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'class') e.className = v;
+      else if (k === 'style') e.style.cssText = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const f of filhos.flat()) if (f != null && f !== false) e.append(f instanceof Node ? f : document.createTextNode(String(f)));
+    return e;
+  }
+  const brl = (n) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }));
+  const km = (n) => (n == null ? '' : Number(n).toLocaleString('pt-BR') + ' km');
+  const data = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const so = (s) => String(s || '').replace(/\D/g, '');
+  function toast(msg) { const t = h('div', { class: 'toast' }, msg); document.body.append(t); setTimeout(() => t.remove(), 3600); }
+  function erro(e) {
+    const m = String((e && (e.message || e.error_description)) || e || 'Erro');
+    if (m.includes('EMAIL_NAO_LIBERADO')) return toast('Este e-mail ainda não foi convidado. Peça o convite à revenda.');
+    toast(m.replace(/^.*?ERROR:\s*/, ''));
+  }
+  async function rpc(nome, args) { const r = await SB.rpc(nome, args); if (r.error) { erro(r.error); throw r.error; } return r.data; }
+  const campo = (rot, el) => h('div', null, h('label', null, rot), el);
+  const limpa = () => { $app.textContent = ''; };
+  const gestao = () => st.rev && ['admin_tenant', 'gestor_unidade'].includes(st.rev.papel);
+  const dono = () => st.rev && st.rev.papel === 'admin_tenant';
+
+  function vestirMarca(r) {
+    const m = r ? Object.assign({ nome_exibicao: r.nome }, r.marca || {}) : { nome_exibicao: 'A8 Car' };
+    if (window.A8WhiteLabel) A8WhiteLabel.aplicar(m, document.documentElement, { soA8: true });
+    document.title = (r ? r.nome + ' · ' : '') + 'A8 Car';
+  }
+
+  // ---------- entrada ----------
+  async function iniciar() {
+    const { data: d } = await SB.auth.getSession();
+    st.user = d.session ? d.session.user : null;
+    $sair.hidden = !st.user;
+    if (!st.user) return telaLogin();
+    st.acesso = await rpc('car_meu_acesso', {});
+    const salvo = (() => { try { return localStorage.getItem('a8car.rev'); } catch (e) { return null; } })();
+    const lista = st.acesso.revendas;
+    const r = lista.find((x) => x.id === salvo) || (lista.length === 1 && !st.acesso.admin ? lista[0] : null);
+    if (r) return abrirRevenda(r);
+    telaRevendas();
+  }
+  $sair.onclick = async () => { await SB.auth.signOut(); try { localStorage.removeItem('a8car.rev'); } catch (e) {} location.reload(); };
+
+  function telaLogin() {
+    vestirMarca(null); limpa(); $tabs.hidden = true;
+    const em = h('input', { type: 'email', autocomplete: 'email', placeholder: 'seu@email.com' });
+    const se = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'mínimo 8 caracteres' });
+    $app.append(
+      h('h2', null, 'Entrar no A8 Car'),
+      h('p', { class: 'mu' }, 'Estoque, checklist antifraude, vitrine e leads da sua revenda.'),
+      h('div', { class: 'card' }, campo('E-mail', em), campo('Senha', se),
+        h('div', { class: 'row', style: 'margin-top:12px' },
+          h('button', { class: 'pri', onclick: async () => { const r = await SB.auth.signInWithPassword({ email: em.value.trim(), password: se.value }); if (r.error) return erro(r.error.message.includes('Invalid') ? 'E-mail ou senha incorretos.' : r.error); iniciar(); } }, 'Entrar'),
+          h('button', { class: 'sec', onclick: async () => { if (!em.value) return toast('Digite o e-mail.'); const r = await SB.auth.resetPasswordForEmail(em.value.trim(), { redirectTo: location.href }); if (r.error) return erro(r.error); toast('Enviamos o link para criar nova senha.'); } }, 'Esqueci a senha'))),
+      h('div', { class: 'card' }, h('h3', null, 'Primeiro acesso'),
+        h('p', { class: 'mu' }, 'Use o e-mail em que você recebeu o convite. Digite o e-mail e a senha acima e toque em criar conta.'),
+        h('button', { class: 'sec', style: 'margin-top:6px', onclick: async () => {
+          if (se.value.length < 8) return toast('A senha precisa ter pelo menos 8 caracteres.');
+          const r = await SB.auth.signUp({ email: em.value.trim(), password: se.value, options: { emailRedirectTo: location.href } });
+          if (r.error) return erro(r.error);
+          toast(r.data.session ? 'Conta criada.' : 'Confira seu e-mail para confirmar a conta.'); if (r.data.session) iniciar();
+        } }, 'Criar minha conta')));
+  }
+
+  function telaRevendas() {
+    vestirMarca(null); limpa(); $tabs.hidden = true;
+    $app.append(h('h2', null, 'Suas revendas'));
+    if (!st.acesso.revendas.length) $app.append(h('p', { class: 'mu' }, 'Você ainda não está em nenhuma revenda. Peça o convite ao dono da loja.'));
+    st.acesso.revendas.forEach((r) => $app.append(h('div', { class: 'card', style: 'cursor:pointer', onclick: () => abrirRevenda(r) },
+      h('b', null, r.nome), ' ', h('span', { class: 'pill' }, PAPEL[r.papel] || r.papel), ' ', r.status === 'teste' ? h('span', { class: 'pill' }, 'teste') : null)));
+    if (st.acesso.admin) $app.append(cartaoA8());
+  }
+
+  // operador A8: abre uma revenda cliente e manda o convite ao dono
+  function cartaoA8() {
+    const nome = h('input', { placeholder: 'Ex.: Marques Veículos' }), slug = h('input', { placeholder: 'marques-veiculos' });
+    const plano = h('select', null, h('option', { value: 'loja' }, 'Loja (1 unidade)'), h('option', { value: 'rede' }, 'Rede (até 5 unidades)'), h('option', { value: 'franqueadora' }, 'Franqueadora'));
+    const email = h('input', { type: 'email', placeholder: 'email do dono' }), cidade = h('input', { placeholder: 'Araraquara' }), uf = h('input', { placeholder: 'SP', maxlength: '2' });
+    nome.oninput = () => { slug.value = nome.value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); };
+    return h('div', { class: 'card' }, h('h3', null, 'A8 · Abrir revenda para um cliente'),
+      h('p', { class: 'mu' }, 'Cria a revenda em modo teste, com a matriz pronta, e deixa o convite para o dono criar a conta.'),
+      campo('Nome da revenda', nome), campo('Endereço curto (vitrine)', slug), campo('Plano', plano), campo('E-mail do dono', email),
+      h('div', { class: 'row' }, campo('Cidade', cidade), campo('UF', uf)),
+      h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => {
+        const j = await rpc('car_abrir_revenda', { p_nome: nome.value.trim(), p_slug: slug.value.trim(), p_plano: plano.value, p_email_dono: email.value.trim(), p_cidade: cidade.value.trim(), p_uf: uf.value.trim() });
+        toast('Revenda criada: ' + j.situacao);
+      } }, 'Abrir revenda'));
+  }
+
+  function abrirRevenda(r) {
+    st.rev = r; try { localStorage.setItem('a8car.rev', r.id); } catch (e) {}
+    vestirMarca(r);
+    const abas = [['estoque', 'Estoque'], ['leads', 'Leads'], ['vitrine', 'Vitrine']].concat(gestao() ? [['equipe', 'Equipe']] : []);
+    if (st.acesso.revendas.length > 1 || st.acesso.admin) abas.push(['trocar', 'Trocar']);
+    $tabs.textContent = ''; $tabs.hidden = false;
+    abas.forEach(([k, l]) => $tabs.append(h('button', { 'data-k': k, onclick: () => (k === 'trocar' ? telaRevendas() : ir(k)) }, l)));
+    ir('estoque');
+  }
+  function ir(k) {
+    st.aba = k; [...$tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+    limpa(); ({ estoque: telaEstoque, leads: telaLeads, vitrine: telaVitrine, equipe: telaEquipe })[k]();
+  }
+
+  // ---------- estoque ----------
+  async function telaEstoque() {
+    const carros = await rpc('car_estoque', { p_tenant: st.rev.id });
+    const pub = carros.filter((c) => c.status === 'publicado').length;
+    $app.append(h('div', { class: 'row' }, h('h2', null, 'Estoque'), gestao() ? h('button', { class: 'pri', style: 'flex:0', onclick: () => telaCarro(null) }, '+ Carro') : null),
+      h('p', { class: 'mu' }, carros.length + ' carros · ' + pub + ' publicados'));
+    if (!carros.length) $app.append(h('div', { class: 'card mu' }, gestao() ? 'Nenhum carro ainda. Toque em "+ Carro" para avaliar o primeiro.' : 'Nenhum carro ainda.'));
+    carros.forEach((c) => $app.append(h('div', { class: 'card', style: 'cursor:pointer', onclick: () => telaCarro(c) },
+      h('div', { class: 'row' }, h('b', null, c.marca + ' ' + c.modelo + (c.versao ? ' ' + c.versao : '')),
+        h('span', { style: 'flex:0;white-space:nowrap', class: 'pill' + (c.status === 'publicado' ? ' ok' : '') }, STATUS[c.status] || c.status)),
+      h('div', { class: 'mu' }, [c.ano_modelo, km(c.km), c.cor, c.placa].filter(Boolean).join(' · ')),
+      h('div', null, 'Varejo ', h('b', null, brl(c.preco_varejo)), c.preco_minimo != null ? h('span', { class: 'mu' }, ' · mínimo ' + brl(c.preco_minimo)) : null))));
+  }
+
+  async function telaCarro(c) {
+    limpa();
+    const v = (k) => (c && c[k] != null ? String(c[k]) : '');
+    const f = {
+      origem: h('select', { disabled: !!c }, h('option', { value: 'proprio' }, 'Próprio (a loja comprou)'), h('option', { value: 'consignado' }, 'Consignado (do cliente)')),
+      marca: h('input', { value: v('marca'), placeholder: 'Ex.: Volkswagen' }), modelo: h('input', { value: v('modelo'), placeholder: 'Ex.: Gol' }),
+      versao: h('input', { value: v('versao'), placeholder: '1.0 MPI' }), ano_modelo: h('input', { inputmode: 'numeric', value: v('ano_modelo') }),
+      km: h('input', { inputmode: 'numeric', value: v('km') }), cor: h('input', { value: v('cor') }),
+      placa: h('input', { value: v('placa'), maxlength: '8', style: 'text-transform:uppercase' }),
+      preco_varejo: h('input', { inputmode: 'numeric', value: v('preco_varejo'), placeholder: 'preço da vitrine' }),
+      preco_minimo: h('input', { inputmode: 'numeric', value: v('preco_minimo'), placeholder: 'só a gestão vê' }),
+      custo_compra: h('input', { inputmode: 'numeric', value: v('custo_compra'), placeholder: 'só a gestão vê' }),
+    };
+    if (c) f.origem.value = c.origem;
+    $app.append(h('button', { class: 'sec', onclick: () => ir('estoque') }, '← Estoque'),
+      h('h2', null, c ? c.marca + ' ' + c.modelo : 'Novo carro'),
+      c ? h('p', null, h('span', { class: 'pill' + (c.status === 'publicado' ? ' ok' : '') }, STATUS[c.status] || c.status)) : null,
+      h('div', { class: 'card' }, campo('Origem', f.origem),
+        h('div', { class: 'row' }, campo('Marca', f.marca), campo('Modelo', f.modelo)),
+        h('div', { class: 'row' }, campo('Versão', f.versao), campo('Ano modelo', f.ano_modelo)),
+        h('div', { class: 'row' }, campo('KM', f.km), campo('Cor', f.cor), campo('Placa', f.placa)),
+        campo('Preço de varejo (R$)', f.preco_varejo),
+        gestao() ? h('div', { class: 'row' }, campo('Preço mínimo (R$)', f.preco_minimo), campo('Custo de compra (R$)', f.custo_compra)) : null,
+        gestao() ? h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => {
+          const p = {}; for (const [k, el] of Object.entries(f)) p[k] = ['preco_varejo', 'preco_minimo', 'custo_compra', 'km', 'ano_modelo'].includes(k) ? so(el.value) : el.value.trim();
+          if (!p.marca || !p.modelo) return toast('Preencha marca e modelo.');
+          const id = await rpc('car_carro_salvar', { p_tenant: st.rev.id, p, p_carro: c ? c.id : null });
+          toast('Carro salvo.');
+          const lista = await rpc('car_estoque', { p_tenant: st.rev.id }); telaCarro(lista.find((x) => x.id === id));
+        } }, c ? 'Salvar alterações' : 'Cadastrar carro') : null));
+    if (c) $app.append(await blocoChecklist(c));
+  }
+
+  async function blocoChecklist(c) {
+    const ck = await rpc('car_checklist', { p_carro: c.id });
+    const okPorta = (n) => ck.antifraude.some((a) => a.porta === n && a.resultado === 'ok');
+    const docs = c.origem === 'consignado' ? DOCS_CONSIG : DOCS_PROPRIO;
+    const marcar = async (item, valor) => { await rpc('car_check_marcar', { p_carro: c.id, p_item: item, p_valor: valor }); toast('Registrado.'); telaCarro(c); };
+    const pode = gestao();
+    const varejo = h('input', { type: 'checkbox', checked: c.canal_varejo, style: 'width:auto' });
+    const atacado = h('input', { type: 'checkbox', checked: c.canal_atacado, style: 'width:auto' });
+    const pAtac = h('input', { inputmode: 'numeric', value: c.preco_atacado != null ? String(c.preco_atacado) : '', placeholder: 'preço para lojistas' });
+    const faltam = [!(PORTAS.every((_, i) => okPorta(i + 1))) && 'antifraude', ck.laudo !== 'aprovado' && 'laudo', !docs.every(([k]) => ck.documentos.includes(k)) && 'documentos'].filter(Boolean);
+    return h('div', null,
+      h('h3', null, 'Antifraude — 5 portas'),
+      h('div', { class: 'card' }, PORTAS.map((p, i) => h('div', { class: 'row', style: 'margin:6px 0' },
+        h('span', null, (i + 1) + '. ' + p),
+        okPorta(i + 1) ? h('span', { class: 'pill ok', style: 'flex:0' }, 'ok')
+          : pode ? h('div', { class: 'row', style: 'flex:0' },
+            h('button', { class: 'sec', onclick: () => marcar('antifraude', (i + 1) + ':ok') }, 'Ok'),
+            h('button', { class: 'dan', onclick: () => marcar('antifraude', (i + 1) + ':pendencia') }, 'Pendência')) : h('span', { class: 'pill', style: 'flex:0' }, 'falta')))),
+      h('h3', null, 'Laudo cautelar'),
+      h('div', { class: 'card row' }, h('span', null, ck.laudo ? 'Parecer: ' + ck.laudo : 'Sem laudo ainda'),
+        pode && ck.laudo !== 'aprovado' ? h('button', { class: 'sec', style: 'flex:0', onclick: () => marcar('laudo', 'aprovado') }, 'Laudo aprovado') : null,
+        pode && !ck.laudo ? h('button', { class: 'dan', style: 'flex:0', onclick: () => marcar('laudo', 'reprovado') }, 'Reprovado') : null),
+      h('h3', null, 'Documentos conferidos'),
+      h('div', { class: 'card' }, docs.map(([k, l]) => h('div', { class: 'row', style: 'margin:6px 0' }, h('span', null, l),
+        ck.documentos.includes(k) ? h('span', { class: 'pill ok', style: 'flex:0' }, 'conferido')
+          : pode ? h('button', { class: 'sec', style: 'flex:0', onclick: () => marcar('documento', k) }, 'Conferi') : h('span', { class: 'pill', style: 'flex:0' }, 'falta')))),
+      pode ? h('div', null, h('h3', null, 'Onde vender'),
+        h('div', { class: 'card' },
+          h('label', { style: 'display:flex;gap:8px;align-items:center;color:var(--tx)' }, varejo, 'Varejo — vitrine da loja'),
+          h('label', { style: 'display:flex;gap:8px;align-items:center;color:var(--tx)' }, atacado, 'Atacado — rede de lojistas'),
+          campo('Preço de atacado (R$)', pAtac),
+          h('button', { class: 'sec', style: 'margin-top:10px', onclick: async () => {
+            await rpc('car_carro_salvar', { p_tenant: st.rev.id, p_carro: c.id, p: { canal_varejo: varejo.checked, canal_atacado: atacado.checked, preco_atacado: so(pAtac.value) } });
+            toast('Canais salvos.'); const l = await rpc('car_estoque', { p_tenant: st.rev.id }); telaCarro(l.find((x) => x.id === c.id));
+          } }, 'Salvar canais')),
+        h('h3', null, 'Andamento'),
+        h('div', { class: 'card' },
+          faltam.length && !['publicado', 'vendido'].includes(c.status) ? h('p', { class: 'mu' }, 'Para publicar ainda falta: ' + faltam.join(', ') + '. O sistema não deixa publicar sem isso.') : null,
+          h('div', { class: 'row' },
+            !['publicado', 'vendido'].includes(c.status) ? h('button', { class: 'pri', onclick: async () => { await rpc('car_status', { p_carro: c.id, p_status: 'publicado' }); toast('Publicado!'); ir('estoque'); } }, 'Publicar') : null,
+            c.status === 'publicado' ? h('button', { class: 'sec', onclick: async () => { await rpc('car_status', { p_carro: c.id, p_status: 'reservado' }); toast('Reservado.'); ir('estoque'); } }, 'Reservar') : null,
+            ['publicado', 'reservado'].includes(c.status) ? h('button', { class: 'sec', onclick: async () => { if (!confirmar('Marcar como vendido?')) return; await rpc('car_status', { p_carro: c.id, p_status: 'vendido' }); toast('Vendido!'); ir('estoque'); } }, 'Vendido') : null,
+            c.origem === 'consignado' && !['vendido', 'devolvido'].includes(c.status) ? h('button', { class: 'dan', onclick: async () => { if (!confirmar('Devolver o carro ao dono?')) return; await rpc('car_status', { p_carro: c.id, p_status: 'devolvido' }); ir('estoque'); } }, 'Devolver') : null))) : null);
+  }
+  // confirmação dentro da página (sem janelas do navegador)
+  let _confirmado = null;
+  function confirmar(msg) { if (_confirmado === msg) { _confirmado = null; return true; } _confirmado = msg; toast(msg + ' Toque de novo para confirmar.'); setTimeout(() => { if (_confirmado === msg) _confirmado = null; }, 5000); return false; }
+
+  // ---------- leads ----------
+  async function telaLeads() {
+    const leads = await rpc('car_leads', { p_tenant: st.rev.id });
+    $app.append(h('h2', null, 'Leads — quem quer vender o carro'),
+      h('p', { class: 'mu' }, 'Chegam pelo formulário da vitrine, já com o aceite de contato registrado.'));
+    if (!leads.length) $app.append(h('div', { class: 'card mu' }, 'Nenhum lead ainda. Divulgue o link da vitrine.'));
+    leads.forEach((l) => {
+      const s = h('select', { onchange: async () => { await rpc('car_lead_status', { p_lead: l.id, p_status: s.value }); toast('Atualizado.'); } },
+        Object.entries(LEAD).map(([k, t]) => h('option', { value: k, selected: k === l.status }, t)));
+      $app.append(h('div', { class: 'card' },
+        h('div', { class: 'row' }, h('b', null, l.primeiro_nome || 'Sem nome'), h('span', { class: 'mu', style: 'flex:0;white-space:nowrap' }, data(l.criado_em))),
+        h('div', { class: 'mu' }, [l.marca_modelo, l.ano, km(l.km), l.placa].filter(Boolean).join(' · ')),
+        h('div', { class: 'row', style: 'margin-top:8px' }, s,
+          l.whatsapp ? h('a', { class: 'pill ok', style: 'flex:0;padding:8px 12px;text-decoration:none', target: '_blank', rel: 'noopener', href: 'https://wa.me/55' + so(l.whatsapp).replace(/^55/, '') }, 'WhatsApp') : null)));
+    });
+  }
+
+  // ---------- vitrine ----------
+  function telaVitrine() {
+    const url = location.origin + '/app/car/vitrine.html?r=' + encodeURIComponent(st.rev.slug);
+    $app.append(h('h2', null, 'Vitrine da revenda'),
+      h('div', { class: 'card' }, h('p', null, 'Este é o link público da sua loja. Mostra só os carros publicados no varejo, sem placa e sem preço mínimo, e tem o formulário "quero vender meu carro".'),
+        h('input', { value: url, readonly: true, onclick: (e) => e.target.select() }),
+        h('div', { class: 'row', style: 'margin-top:10px' },
+          h('button', { class: 'pri', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch (e) { toast('Copie o link acima.'); } } }, 'Copiar link'),
+          h('a', { class: 'sec', style: 'text-align:center;padding:11px;border-radius:10px;text-decoration:none;color:var(--tx);background:#24242a', href: url, target: '_blank', rel: 'noopener' }, 'Abrir vitrine'))));
+  }
+
+  // ---------- equipe ----------
+  async function telaEquipe() {
+    const eq = await rpc('car_equipe', { p_tenant: st.rev.id });
+    $app.append(h('h2', null, 'Equipe'));
+    eq.membros.forEach((m) => $app.append(h('div', { class: 'card row' }, h('span', null, m.email), h('span', { class: 'pill', style: 'flex:0;white-space:nowrap' }, PAPEL[m.papel] || m.papel))));
+    if (eq.convites.length) { $app.append(h('h3', null, 'Convites aguardando cadastro')); eq.convites.forEach((c) => $app.append(h('div', { class: 'card row mu' }, h('span', null, c.email), h('span', { style: 'flex:0;white-space:nowrap' }, PAPEL[c.papel])))); }
+    const em = h('input', { type: 'email', placeholder: 'email da pessoa' });
+    const pp = h('select', null, h('option', { value: 'vendedor' }, PAPEL.vendedor), dono() ? h('option', { value: 'gestor_unidade' }, PAPEL.gestor_unidade) : null, dono() ? h('option', { value: 'admin_tenant' }, PAPEL.admin_tenant) : null);
+    $app.append(h('div', { class: 'card' }, h('h3', null, 'Convidar'), h('p', { class: 'mu' }, 'A pessoa cria a conta no app com este e-mail. Vendedor não vê custo nem preço mínimo.'),
+      campo('E-mail', em), campo('Papel', pp),
+      h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => { const s = await rpc('car_convidar', { p_tenant: st.rev.id, p_email: em.value.trim(), p_papel: pp.value }); toast(s); ir('equipe'); } }, 'Enviar convite')));
+  }
+
+  SB.auth.onAuthStateChange((ev) => {
+    if (ev !== 'PASSWORD_RECOVERY') return;
+    limpa(); $tabs.hidden = true;
+    const se = h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'mínimo 8 caracteres' });
+    $app.append(h('h2', null, 'Nova senha'), h('div', { class: 'card' }, campo('Nova senha', se),
+      h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => {
+        if (se.value.length < 8) return toast('A senha precisa ter pelo menos 8 caracteres.');
+        const r = await SB.auth.updateUser({ password: se.value }); if (r.error) return erro(r.error); toast('Senha alterada.'); iniciar();
+      } }, 'Salvar senha')));
+  });
+  iniciar();
+})();
