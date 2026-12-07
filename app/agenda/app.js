@@ -1,4 +1,6 @@
 /* A8 Agenda (A8 Barber · A8 Beleza) — um app para todo negócio que vende horário.
+   O mesmo motor serve os dois apps: /app/barber/ e /app/beleza/ definem window.A8_AGENDA = { app: 'barber' | 'beleza' }
+   antes de carregar este arquivo (C-0788: barbearia e beleza SEPARADOS).
    Usa o módulo central "Agenda de Serviços" do banco A8 (funções agd_*). Só a chave pública fica aqui;
    quem pode o quê é decidido pelas regras do banco. Texto sempre por textContent (sem injeção de HTML). */
 (function () {
@@ -9,6 +11,14 @@
   const PLANOS = { autonomo: 'Trabalho sozinha(o)', equipe: 'Tenho equipe', espaco: 'Alugo salas / cadeiras' };
   const VINCULO = { proprio: 'Dono(a)', funcionario: 'Funcionário (comissão)', parceiro: 'Parceiro — Lei do Salão Parceiro (% do salão)', aluguel_fixo: 'Aluga cadeira/sala (valor fixo)' };
   const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  // ---------- qual app (Barber ou Beleza) ----------
+  const APPS = {
+    barber: { nome: 'A8 Barber', nichos: ['barbearia'], cor: '#E0A84F', chamada: 'Marque seu corte ou gerencie a sua barbearia.', exemplo: 'Ex.: Barbearia do Zé', outro: { url: '/app/beleza/', nome: 'A8 Beleza' } },
+    beleza: { nome: 'A8 Beleza', nichos: ['salao', 'manicure', 'estetica', 'sobrancelha', 'maquiagem', 'outro'], cor: '#F27BA8', chamada: 'Agende seu horário ou gerencie o seu salão.', exemplo: 'Ex.: Studio da Ana', outro: { url: '/app/barber/', nome: 'A8 Barber' } },
+  };
+  const APP = APPS[(window.A8_AGENDA && window.A8_AGENDA.app) || ''] || { nome: 'A8 Agenda', nichos: Object.keys(NICHOS), cor: '#4DFF3B', chamada: 'Agende seu horário ou gerencie o seu negócio.', exemplo: 'Ex.: Studio da Ana', outro: null };
+  const CHAVE = 'a8agenda.neg.' + (APP.nichos.length === 1 ? 'barber' : APP.nichos.length < 7 ? 'beleza' : 'geral');
+  try { if (window.A8_AGENDA && APPS[window.A8_AGENDA.app]) localStorage.setItem('a8agenda.app', window.A8_AGENDA.app); } catch (e) {}
   const st = { user: null, negs: [], neg: null, papel: null, aba: null };
   const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $sair = document.getElementById('sair');
 
@@ -47,9 +57,9 @@
 
   // ---------- marca do cliente (white label central) ----------
   function vestirMarca(n) {
-    const m = n ? { cor_primaria: n.cor_primaria, logo_url: n.logo_url, nome_exibicao: n.nome } : { nome_exibicao: 'A8 Agenda' };
+    const m = n ? { cor_primaria: n.cor_primaria || APP.cor, logo_url: n.logo_url, nome_exibicao: n.nome } : { cor_primaria: APP.cor, nome_exibicao: APP.nome };
     if (window.A8WhiteLabel) A8WhiteLabel.aplicar(m, document.documentElement, { soA8: true });
-    document.title = (n ? n.nome + ' · ' : '') + 'A8 Agenda';
+    document.title = (n ? n.nome + ' · ' : '') + APP.nome;
   }
 
   // ---------- entrada ----------
@@ -61,13 +71,15 @@
     const membros = await sel(SB.from('agd_membros').select('negocio_id,papel').eq('user_id', st.user.id));
     const ids = membros.map((m) => m.negocio_id);
     const negs = ids.length ? await sel(SB.from('agd_negocios').select('*').in('id', ids)) : [];
-    st.negs = negs.map((n) => ({ ...n, papel: membros.find((m) => m.negocio_id === n.id).papel }));
-    const salvo = (() => { try { return localStorage.getItem('a8agenda.neg'); } catch (e) { return null; } })();
+    const todos = negs.map((n) => ({ ...n, papel: membros.find((m) => m.negocio_id === n.id).papel }));
+    st.negs = todos.filter((n) => APP.nichos.includes(n.nicho)); // cada app só mostra o seu ramo
+    st.noOutro = todos.length > st.negs.length;
+    const salvo = (() => { try { return localStorage.getItem(CHAVE); } catch (e) { return null; } })();
     const n = st.negs.find((x) => x.id === salvo) || (st.negs.length === 1 ? st.negs[0] : null);
     if (n) return abrirNegocio(n);
     telaNegocios();
   }
-  $sair.onclick = async () => { await SB.auth.signOut(); try { localStorage.removeItem('a8agenda.neg'); } catch (e) {} location.reload(); };
+  $sair.onclick = async () => { await SB.auth.signOut(); try { localStorage.removeItem(CHAVE); } catch (e) {} location.reload(); };
 
   function telaLogin() {
     vestirMarca(null); limpa(); $tabs.hidden = true;
@@ -76,7 +88,7 @@
     const nm = h('input', { autocomplete: 'name', placeholder: 'Seu nome' });
     $app.append(
       h('h2', null, 'Entrar'),
-      h('p', { class: 'mu' }, 'Agende seu horário ou gerencie o seu negócio.'),
+      h('p', { class: 'mu' }, APP.chamada),
       h('div', { class: 'card' }, campo('E-mail', em), campo('Senha', se),
         h('div', { class: 'row', style: 'margin-top:12px' },
           h('button', { class: 'pri', onclick: async () => { const r = await SB.auth.signInWithPassword({ email: em.value.trim(), password: se.value }); if (r.error) return erro(r.error.message.includes('Invalid') ? 'E-mail ou senha incorretos.' : r.error); iniciar(); } }, 'Entrar'),
@@ -96,16 +108,17 @@
     vestirMarca(null); limpa(); $tabs.hidden = true;
     $app.append(h('h2', null, 'Seus lugares'));
     if (!st.negs.length) $app.append(h('p', { class: 'mu' }, 'Você ainda não está em nenhum estabelecimento. Peça o convite ou crie o seu negócio abaixo.'));
+    if (st.noOutro && APP.outro) $app.append(h('p', { class: 'mu' }, 'Você também tem lugar no ', h('a', { href: APP.outro.url, style: 'color:var(--a8-primaria)' }, APP.outro.nome), '.'));
     st.negs.forEach((n) => $app.append(h('div', { class: 'card', style: 'cursor:pointer', onclick: () => abrirNegocio(n) },
       h('b', null, n.nome), ' ', h('span', { class: 'pill' }, n.papel === 'cliente' ? 'cliente' : n.papel), h('div', { class: 'mu' }, NICHOS[n.nicho] + (n.cidade ? ' · ' + n.cidade : '')))));
     // cadastro do negócio (C-0778: ramo → app do ramo já pronto)
-    const nome = h('input', { placeholder: 'Ex.: Studio da Ana' });
-    const nicho = h('select', null, Object.entries(NICHOS).map(([k, v]) => h('option', { value: k }, v)));
+    const nome = h('input', { placeholder: APP.exemplo });
+    const nicho = h('select', null, APP.nichos.map((k) => h('option', { value: k }, NICHOS[k])));
     const plano = h('select', null, Object.entries(PLANOS).map(([k, v]) => h('option', { value: k }, v)));
     const cidade = h('input', { placeholder: 'Araraquara' }), wa = h('input', { inputmode: 'tel', placeholder: '16 99999-9999' });
     $app.append(h('div', { class: 'card' }, h('h3', null, 'Criar o meu negócio'),
       h('p', { class: 'mu' }, 'Escolha o seu ramo: a agenda já vem com os serviços mais comuns, e você ajusta depois.'),
-      campo('Nome do negócio', nome), campo('Ramo', nicho), campo('Como você trabalha', plano), campo('Cidade', cidade), campo('WhatsApp do negócio', wa),
+      campo('Nome do negócio', nome), APP.nichos.length > 1 && campo('Ramo', nicho), campo('Como você trabalha', plano), campo('Cidade', cidade), campo('WhatsApp do negócio', wa),
       h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => {
         const id = await rpc('agd_criar_negocio', { p_nome: nome.value, p_nicho: nicho.value, p_plano: plano.value, p_cidade: cidade.value, p_whatsapp: so(wa.value) });
         await servicosPadrao(id, nicho.value);
@@ -116,8 +129,8 @@
   // serviços de partida por ramo (o dono edita depois)
   async function servicosPadrao(neg, nicho) {
     const P = {
-      barbearia: [['Corte', 30, 45], ['Barba', 20, 30], ['Corte + barba', 50, 70]],
-      salao: [['Corte feminino', 60, 90], ['Escova', 45, 60], ['Coloração', 120, 180]],
+      barbearia: [['Corte', 30, 45], ['Barba', 20, 30], ['Corte + barba', 50, 70], ['Pezinho', 10, 15], ['Sobrancelha na navalha', 10, 15], ['Corte infantil', 30, 40]],
+      salao: [['Corte feminino', 60, 90], ['Escova', 45, 60], ['Coloração', 120, 180], ['Hidratação', 45, 80], ['Mão', 40, 35]],
       manicure: [['Mão', 40, 35], ['Pé', 45, 40], ['Mão + pé', 80, 70]],
       estetica: [['Limpeza de pele', 60, 150], ['Drenagem', 60, 120]],
       sobrancelha: [['Design de sobrancelha', 30, 40], ['Lash lifting', 60, 120]],
@@ -127,7 +140,7 @@
   }
 
   async function abrirNegocio(n) {
-    st.neg = n; st.papel = n.papel; try { localStorage.setItem('a8agenda.neg', n.id); } catch (e) {}
+    st.neg = n; st.papel = n.papel; try { localStorage.setItem(CHAVE, n.id); } catch (e) {}
     vestirMarca(n);
     const abas = st.papel === 'cliente'
       ? [['agendar', 'Agendar'], ['meus', 'Meus horários'], ['espera', 'Lista de espera'], ['loja', 'Loja']]
@@ -371,7 +384,7 @@
   function telaMarca() {
     const n = st.neg;
     const logo = h('input', { value: n.logo_url || '', placeholder: 'https://… link do logo' }), capa = h('input', { value: n.capa_url || '', placeholder: 'https://… link da capa' });
-    const c1 = h('input', { type: 'color', value: n.cor_primaria || '#4DFF3B' }), c2 = h('input', { type: 'color', value: n.cor_secundaria || '#0C0C0E' });
+    const c1 = h('input', { type: 'color', value: n.cor_primaria || APP.cor }), c2 = h('input', { type: 'color', value: n.cor_secundaria || '#0C0C0E' });
     const hist = h('textarea', { rows: 4, placeholder: 'Como começou, o que te move, o que a cliente sente aqui.' }); hist.value = n.historia || '';
     const post = h('input', { type: 'checkbox', style: 'width:auto', checked: n.postar_auto });
     $app.append(h('h2', null, 'Marca do negócio'), h('div', { class: 'card' }, campo('Logo', logo), campo('Capa', capa), h('div', { class: 'row' }, campo('Cor principal', c1), campo('Cor de apoio', c2)), campo('História da marca', hist),
@@ -383,7 +396,7 @@
       } }, 'Salvar marca')), manual(n));
   }
   function manual(n) {
-    const p = (n.cor_primaria || '#4DFF3B'), s = (n.cor_secundaria || '#0C0C0E');
+    const p = (n.cor_primaria || APP.cor), s = (n.cor_secundaria || '#0C0C0E');
     const txt = (c) => (window.A8WhiteLabel ? A8WhiteLabel.textoSobre(c) : '#000');
     const tom = { barbearia: 'Direto, parceiro e confiante.', salao: 'Acolhedor, cuidadoso e atual.', manicure: 'Leve, detalhista e próximo.', estetica: 'Técnico, seguro e gentil.' }[n.nicho] || 'Claro, próximo e profissional.';
     const wa = 'https://wa.me/5516996381102?text=' + encodeURIComponent(`Quero registrar a marca ${n.nome} (A8 Marcas)`);
