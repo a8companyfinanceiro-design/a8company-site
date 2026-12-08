@@ -170,7 +170,50 @@
           toast('Carro salvo.');
           const lista = await rpc('car_estoque', { p_tenant: st.rev.id }); telaCarro(lista.find((x) => x.id === id));
         } }, c ? 'Salvar alterações' : 'Cadastrar carro') : null));
-    if (c) $app.append(await blocoChecklist(c));
+    if (c) $app.append(await blocoFotos(c), await blocoChecklist(c));
+  }
+
+  // ---------- fotos (vão para a vitrine) ----------
+  async function comprimir(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error('Não consegui ler a foto.')); i.src = url; });
+      for (const [lado, q] of [[1600, 0.82], [1280, 0.75], [960, 0.7]]) {
+        const esc = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * esc); cv.height = Math.round(img.naturalHeight * esc);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', q));
+        if (b && b.size < 1000000) return b;
+      }
+      throw new Error('Foto grande demais.');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function blocoFotos(c) {
+    const fotos = await rpc('car_fotos', { p_carro: c.id });
+    const inp = h('input', { type: 'file', accept: 'image/*', multiple: true });
+    const enviar = h('button', { class: 'sec', style: 'margin-top:8px', onclick: async () => {
+      if (!inp.files.length) return toast('Escolha as fotos.');
+      enviar.disabled = true; let n = 0;
+      for (const f of [...inp.files].slice(0, 20)) {
+        try {
+          const nome = c.id + '/' + Date.now() + '-' + n + '.jpg';
+          const up = await SB.storage.from('a8car-fotos').upload(nome, await comprimir(f), { contentType: 'image/jpeg', upsert: false });
+          if (up.error) throw up.error;
+          await rpc('car_foto_salvar', { p_carro: c.id, p_url: SB.storage.from('a8car-fotos').getPublicUrl(nome).data.publicUrl, p_publica: true });
+          n++; enviar.textContent = 'Enviando… ' + n;
+        } catch (e) { erro(e); }
+      }
+      toast(n + ' foto(s) enviada(s).'); const l = await rpc('car_estoque', { p_tenant: st.rev.id }); telaCarro(l.find((x) => x.id === c.id));
+    } }, 'Enviar fotos');
+    const grade = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px' },
+      fotos.map((f, i) => h('div', null,
+        h('div', { style: 'height:72px;border-radius:8px;background:#202026 center/cover no-repeat;background-image:url("' + encodeURI(f.caminho) + '")' + (i === 0 ? ';outline:2px solid var(--a8-primaria)' : '') }),
+        h('div', { class: 'row', style: 'gap:4px;margin-top:4px' },
+          i ? h('button', { class: 'sec', style: 'padding:4px;font-size:11px', onclick: async () => { await rpc('car_foto_capa', { p_foto: f.id }); telaCarro(c); } }, 'Capa') : h('span', { class: 'pill ok', style: 'text-align:center' }, 'capa'),
+          h('button', { class: 'dan', style: 'padding:4px;font-size:11px', onclick: async () => { if (!confirmar('Remover esta foto?')) return; await rpc('car_foto_remover', { p_foto: f.id }); telaCarro(c); } }, 'Tirar')))));
+    return h('div', null, h('h3', null, 'Fotos (' + fotos.length + ')'),
+      h('div', { class: 'card' }, fotos.length ? grade : h('p', { class: 'mu' }, 'Sem fotos. A primeira vira a capa na vitrine. Dica: frente, traseira, laterais, painel, bancos e motor.'),
+        h('div', { style: 'margin-top:10px' }, inp), enviar));
   }
 
   async function blocoChecklist(c) {
