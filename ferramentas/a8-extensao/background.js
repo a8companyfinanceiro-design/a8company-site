@@ -1,4 +1,4 @@
-importScripts("comum.js");
+importScripts("comum.js", "leitores.js");
 // A cada 10 minutos: abre (sem mostrar) cada portal ativo com o login que já está no Chrome.
 // Isso mantém a sessão viva e permite saber se o login caiu. Nada da página é guardado ou enviado.
 
@@ -83,7 +83,29 @@ async function rodada() {
     }
   }
   await chrome.storage.local.set({ status });
+  await lerFaturamento(empresa, sites, status);
   await atualizarSelo();
+}
+
+// Item 1 (C-0855): faturamento sem IA + status para o painel central do app
+async function lerFaturamento(empresa, sites, status) {
+  const cfg = await chrome.storage.local.get(["chave", "vmpayBase", "leituras", "ultimoFaturamento"]);
+  if (!cfg.chave) return;
+  const leituras = cfg.leituras || {};
+  let ultimo = cfg.ultimoFaturamento || {};
+  if (cfg.vmpayBase && await chrome.permissions.contains({ origins: ["https://vmpay.vertitecnologia.com.br/*"] })) {
+    const r = await a8LerVMPay(cfg.vmpayBase, cfg.chave, leituras);
+    if (r) {
+      ultimo = { ...ultimo, vmpay: { ...r, quando: new Date().toISOString() } };
+      if (r.erro && ultimo.vmpayAvisoDia !== a8OntemBR()) {
+        ultimo.vmpayAvisoDia = a8OntemBR();
+        avisar("a8-fat-vmpay", "Faturamento do VM Pay não lido", r.erro === "deslogado" ? "O VM Pay está deslogado neste Chrome. Entre de novo e eu leio na próxima rodada." : "Não consegui ler o relatório (" + r.erro + "). Tento de novo na próxima rodada.");
+      }
+      await chrome.storage.local.set({ leituras, ultimoFaturamento: ultimo });
+    }
+  }
+  const resumo = { empresa: empresa.nome || "", portais: sites.filter(s => s.ativo).map(s => ({ nome: s.nome, estado: (status[s.url] || {}).estado || "?", quando: (status[s.url] || {}).quando || null, autoLogin: !!s.autoLogin })), faturamento: ultimo };
+  await a8ReportarStatus(cfg.chave, resumo);
 }
 
 async function atualizarSelo() {

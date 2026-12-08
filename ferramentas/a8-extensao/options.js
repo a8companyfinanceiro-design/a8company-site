@@ -19,6 +19,11 @@ async function carregar() {
   document.getElementById("nome").value = empresa.nome || "";
   document.getElementById("sigla").value = empresa.sigla || "";
   document.getElementById("cor").value = empresa.cor || "#5D4037";
+  const cfg = await chrome.storage.local.get(["chave", "vmpayBase", "ultimoFaturamento"]);
+  document.getElementById("chave").value = cfg.chave || "";
+  document.getElementById("vmpayBase").value = cfg.vmpayBase || "";
+  const f = (cfg.ultimoFaturamento || {}).vmpay;
+  document.getElementById("fat").textContent = f ? ("Última leitura do VM Pay: " + (f.erro ? "erro (" + f.erro + ")" : f.dia + " · " + f.linhas + " linha(s) · gravadas " + f.gravados + " · sem ligação com máquina do app " + f.sem_mapa)) : "";
   desenhar();
 }
 document.getElementById("add").onclick = () => {
@@ -35,6 +40,11 @@ document.getElementById("salvar").onclick = async () => {
     empresa: { nome: document.getElementById("nome").value.trim(), sigla: document.getElementById("sigla").value.trim().toUpperCase(), cor: document.getElementById("cor").value },
     sites: SITES
   });
+  const chave = document.getElementById("chave").value.trim();
+  const vmpayBase = document.getElementById("vmpayBase").value.trim().replace(/\/+$/, "");
+  if (chave && !/^a8x_[0-9a-f]{64}$/.test(chave)) { document.getElementById("msg").textContent = "Chave inválida. Copie de novo do app."; return; }
+  if (vmpayBase && !/^https:\/\/vmpay\.vertitecnologia\.com\.br\/[a-z0-9_]+$/.test(vmpayBase)) { document.getElementById("msg").textContent = "Endereço do VM Pay inválido."; return; }
+  await chrome.storage.local.set({ chave, vmpayBase });
   await chrome.runtime.sendMessage("atualizar-selo");
   chrome.runtime.sendMessage("rodar-agora");
   document.getElementById("msg").textContent = ok ? "Salvo. Verificando os portais agora." : "Salvo, mas sem permissão para algum portal: ele não será verificado.";
