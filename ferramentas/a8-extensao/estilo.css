@@ -1,0 +1,8 @@
+body{font-family:Segoe UI,Arial,sans-serif;margin:0;padding:14px;color:#222;font-size:13px}
+h1{font-size:15px;margin:0 0 4px} .sub{color:#666;margin-bottom:10px}
+.faixa{padding:6px 10px;border-radius:6px;color:#fff;font-weight:600;margin-bottom:10px}
+table{width:100%;border-collapse:collapse} td,th{padding:5px 4px;border-bottom:1px solid #eee;text-align:left;vertical-align:middle}
+.ok{color:#2E7D32;font-weight:600}.caiu{color:#D32F2F;font-weight:600}.outro{color:#888}
+button{background:#5D4037;color:#fff;border:0;border-radius:5px;padding:6px 10px;cursor:pointer}
+button.sec{background:#eee;color:#333} input[type=text]{width:100%;box-sizing:border-box;padding:5px}
+.linha{display:flex;gap:6px;margin-top:8px}.linha>*{flex:1}

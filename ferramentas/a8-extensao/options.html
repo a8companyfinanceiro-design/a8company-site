@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>A8 Extensão — Configurar</title><link rel="stylesheet" href="estilo.css"></head>
+<body style="max-width:760px;margin:auto">
+<h1>A8 Extensão — Configurar este Chrome</h1>
+<div class="sub">Cada Chrome é de uma empresa. Ative só os portais em que este Chrome fica logado.</div>
+<h1 style="margin-top:14px">Empresa deste Chrome</h1>
+<div class="linha"><input type="text" id="nome" placeholder="Nome (ex.: Mundo Virtual, MV Financeiro, LGC)"><input type="text" id="sigla" placeholder="Sigla no ícone (até 4 letras)" maxlength="4"><input type="color" id="cor" value="#5D4037"></div>
+<h1 style="margin-top:18px">Portais</h1>
+<table id="tabela"></table>
+<div class="linha"><input type="text" id="novoNome" placeholder="Nome do portal"><input type="text" id="novaUrl" placeholder="https://endereço da página depois de logado"><button id="add" class="sec">Adicionar</button></div>
+<div class="sub" style="margin-top:10px"><b>Entrar sozinho</b>: só para portais simples (sem código no celular e sem captcha). A senha fica no seu gerenciador de senhas (Bitwarden com "preencher ao carregar a página"); a extensão só clica em Entrar, no máximo 1 vez a cada 6 horas, e para na hora se aparecer verificação. Bancos, Meta, Google e Mercado Pago nunca entram.</div>
+<div class="linha" style="margin-top:16px"><button id="salvar">Salvar</button></div>
+<div id="msg" class="sub" style="margin-top:8px"></div>
+<script src="comum.js"></script><script src="options.js"></script></body></html>

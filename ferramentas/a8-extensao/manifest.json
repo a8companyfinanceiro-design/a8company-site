@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "A8 Extensão",
+  "version": "1.1.0",
+  "description": "A8 Company: mantém os portais logados, avisa quando algum login cai, entra de novo nos portais simples usando o seu gerenciador de senhas e se atualiza sozinha. Não guarda senha e não envia dados das páginas.",
+  "permissions": ["alarms", "storage", "notifications", "scripting", "tabs"],
+  "host_permissions": [
+    "https://vsweb.solpanamby.com.br/*",
+    "https://www.easewebservices.com.br/*"
+  ],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "A8 Extensão", "default_icon": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" } },
+  "options_page": "options.html",
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}
