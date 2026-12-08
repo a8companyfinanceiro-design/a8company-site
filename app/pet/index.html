@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A8 Pet · Banho e tosa</title>
+<meta name="description" content="Agenda de banho e tosa, tutores e pets com aceite LGPD, serviços e equipe do seu pet shop.">
+<meta name="theme-color" content="#0C0C0E">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 140'%3E%3Crect width='116' height='140' fill='%230C0C0E'/%3E%3Cpolyline points='8,132 58,12 108,132' fill='none' stroke='%23fff' stroke-width='22'/%3E%3Cpolyline points='32,98 58,58 84,98' fill='none' stroke='%234DFF3B' stroke-width='16'/%3E%3C/svg%3E">
+<style>
+:root{--a8-primaria:#4DFF3B;--a8-texto-primaria:#000;--bg:#0C0C0E;--bg2:#16161A;--bd:#26262c;--mu:#A6A6AE;--tx:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;font-size:15px}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:rgba(12,12,14,.95);z-index:5}
+header img{height:34px;width:34px;object-fit:contain;border-radius:8px}header b{font-size:16px}header .sp{flex:1}
+main{max-width:760px;margin:0 auto;padding:16px 16px 90px}
+h2{font-size:19px;margin:18px 0 10px}h3{font-size:16px;margin:14px 0 8px}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
+.capa{height:130px;border-radius:14px;background-size:cover;background-position:center;margin-bottom:6px}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 4px}
+input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid var(--bd);background:#0f0f12;color:var(--tx);font:inherit}
+button{font:inherit;cursor:pointer;border-radius:10px;border:0;padding:11px 14px;font-weight:600}
+.pri{background:var(--a8-primaria);color:var(--a8-texto-primaria)}.sec{background:#24242a;color:var(--tx)}.dan{background:#3a1416;color:#ff8a8a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0f0f12;border-top:1px solid var(--bd);overflow-x:auto;z-index:5}
+.tabs button{flex:1;min-width:76px;background:none;color:var(--mu);border-radius:0;padding:12px 6px;font-size:12px}.tabs button.on{color:var(--a8-primaria)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}.slots button{background:#202026;color:var(--tx)}.slots button.on{background:var(--a8-primaria);color:var(--a8-texto-primaria)}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mu)}
+.pill.ok{color:var(--a8-primaria);border-color:var(--a8-primaria)}.mu{color:var(--mu);font-size:13px}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 14px;border-radius:10px;font-weight:600;z-index:9;max-width:92%}
+.manual{background:#fff;color:#111;border-radius:14px;padding:22px}.manual h1{margin:0 0 4px}.cor{display:inline-block;width:88px;height:88px;border-radius:12px;margin-right:8px;vertical-align:top}
+@media print{header,.tabs,.noprint{display:none!important}body{background:#fff}main{padding:0}}
+</style>
+</head>
+<body>
+<header><img data-a8-logo hidden alt=""><b data-a8-nome>A8 Pet</b><span class="sp"></span><button class="sec noprint" id="sair" hidden>Sair</button></header>
+<main id="app"><p class="mu">Carregando…</p></main>
+<nav class="tabs" id="tabs" hidden></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/modulos/white-label/latest/white-label.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
