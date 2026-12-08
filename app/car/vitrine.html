@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vitrine de seminovos</title>
+<meta name="description" content="Carros seminovos com checagem antifraude e laudo. Quer vender o seu? Fale com a gente.">
+<meta name="theme-color" content="#0C0C0E">
+<style>
+:root{--a8-primaria:#4DFF3B;--a8-texto-primaria:#000;--bg:#0C0C0E;--bg2:#16161A;--bd:#26262c;--mu:#A6A6AE;--tx:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;font-size:15px}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--bd)}
+header img{height:38px;width:38px;object-fit:contain;border-radius:8px}header b{font-size:18px}
+main{max-width:980px;margin:0 auto;padding:16px 16px 60px}
+h2{font-size:20px;margin:18px 0 10px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:14px}
+.foto{height:150px;border-radius:10px;background:#202026 center/cover no-repeat;margin-bottom:10px;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:13px}
+.preco{font-size:20px;font-weight:700;color:var(--a8-primaria);margin-top:6px}
+.mu{color:var(--mu);font-size:13px}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 4px}
+input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--bd);background:#0f0f12;color:var(--tx);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:0;padding:12px 14px;font-weight:600;background:var(--a8-primaria);color:var(--a8-texto-primaria);margin-top:12px;width:100%}
+.aceite{display:flex;gap:8px;align-items:flex-start;color:var(--tx);font-size:13px}.aceite input{width:auto;margin-top:3px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 14px;border-radius:10px;font-weight:600;z-index:9;max-width:92%}
+footer{text-align:center;color:var(--mu);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header><img data-a8-logo hidden alt=""><b data-a8-nome>Seminovos</b></header>
+<main id="app"><p class="mu">Carregando…</p></main>
+<footer>Todos os carros passam por checagem antifraude e laudo antes de aparecer aqui · Sistema A8 Car</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/modulos/white-label/latest/white-label.js"></script>
+<script>
+/* Vitrine pública do A8 Car: lê só a função car_vitrine (carros publicados, sem placa e sem preço mínimo)
+   e envia o formulário por car_lead_novo (com aceite de contato registrado). Texto sempre por textContent. */
+(function () {
+  'use strict';
+  const SB = supabase.createClient('https://koxormltidkmdwxgqbsm.supabase.co', 'sb_publishable_J7Ps1yZ4BPvFMof7coAAuQ_xO4I5QIe');
+  const slug = new URLSearchParams(location.search).get('r') || '';
+  const $app = document.getElementById('app');
+  function h(tag, attrs, ...filhos) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const f of filhos.flat()) if (f != null && f !== false) e.append(f instanceof Node ? f : document.createTextNode(String(f)));
+    return e;
+  }
+  const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const so = (s) => String(s || '').replace(/\D/g, '');
+  const toast = (m) => { const t = h('div', { class: 'toast' }, m); document.body.append(t); setTimeout(() => t.remove(), 4000); };
+  const fotoOk = (u) => /^https:\/\//.test(u || '');
+
+  async function iniciar() {
+    if (!slug) { $app.textContent = 'Endereço da revenda não informado.'; return; }
+    const r = await SB.rpc('car_vitrine', { p_slug: slug });
+    if (r.error || !r.data) { $app.textContent = 'Revenda não encontrada.'; return; }
+    const v = r.data;
+    const marca = Object.assign({ nome_exibicao: v.revenda.nome }, v.revenda.marca || {});
+    if (window.A8WhiteLabel) A8WhiteLabel.aplicar(marca, document.documentElement, { soA8: true });
+    document.title = v.revenda.nome + ' · Seminovos';
+    $app.textContent = '';
+    $app.append(h('h2', null, 'Carros disponíveis'));
+    if (!v.carros.length) $app.append(h('p', { class: 'mu' }, 'Em breve, novos carros por aqui.'));
+    const g = h('div', { class: 'grade' });
+    v.carros.forEach((c) => {
+      const foto = h('div', { class: 'foto' }, fotoOk(c.fotos[0]) ? null : 'Foto em breve');
+      if (fotoOk(c.fotos[0])) foto.style.backgroundImage = 'url("' + encodeURI(c.fotos[0]) + '")';
+      g.append(h('div', { class: 'card' }, foto,
+        h('b', null, c.marca + ' ' + c.modelo + (c.versao ? ' ' + c.versao : '')),
+        h('div', { class: 'mu' }, [c.ano_modelo, c.km != null ? Number(c.km).toLocaleString('pt-BR') + ' km' : null, c.cor, c.cambio].filter(Boolean).join(' · ')),
+        h('div', { class: 'preco' }, brl(c.preco))));
+    });
+    $app.append(g, formulario());
+  }
+
+  function formulario() {
+    const nome = h('input', { autocomplete: 'given-name', maxlength: '60', placeholder: 'Seu primeiro nome' });
+    const zap = h('input', { inputmode: 'tel', autocomplete: 'tel', placeholder: '(16) 99999-9999' });
+    const carro = h('input', { maxlength: '80', placeholder: 'Ex.: Onix LT 1.0' });
+    const ano = h('input', { inputmode: 'numeric', maxlength: '4', placeholder: '2019' });
+    const kmv = h('input', { inputmode: 'numeric', placeholder: '60000' });
+    const placa = h('input', { maxlength: '8', placeholder: 'opcional', style: 'text-transform:uppercase' });
+    const aceite = h('input', { type: 'checkbox' });
+    return h('div', { class: 'card', style: 'margin-top:22px' },
+      h('h2', { style: 'margin-top:0' }, 'Quer vender o seu carro?'),
+      h('p', { class: 'mu' }, 'Mande os dados e a gente fala com você pelo WhatsApp para marcar a avaliação.'),
+      h('div', { class: 'row' }, h('div', null, h('label', null, 'Nome'), nome), h('div', null, h('label', null, 'WhatsApp'), zap)),
+      h('div', { class: 'row' }, h('div', null, h('label', null, 'Carro'), carro), h('div', null, h('label', null, 'Ano'), ano)),
+      h('div', { class: 'row' }, h('div', null, h('label', null, 'KM'), kmv), h('div', null, h('label', null, 'Placa'), placa)),
+      h('label', { class: 'aceite' }, aceite, 'Aceito que a revenda entre em contato comigo pelo WhatsApp sobre a venda do meu carro. Posso pedir para sair a qualquer momento.'),
+      h('button', { onclick: async (ev) => {
+        if (!aceite.checked) return toast('Marque o aceite de contato para enviar.');
+        ev.target.disabled = true;
+        const r = await SB.rpc('car_lead_novo', { p_slug: slug, p_nome: nome.value.trim(), p_whatsapp: so(zap.value), p_marca_modelo: carro.value.trim(),
+          p_ano: Number(so(ano.value)) || null, p_km: Number(so(kmv.value)) || null, p_placa: placa.value.trim(), p_aceite: true });
+        ev.target.disabled = false;
+        if (r.error) return toast(String(r.error.message).replace(/^.*?ERROR:\s*/, ''));
+        toast(r.data); [nome, zap, carro, ano, kmv, placa].forEach((i) => (i.value = '')); aceite.checked = false;
+      } }, 'Enviar'));
+  }
+  iniciar();
+})();
+</script>
+</body>
+</html>
