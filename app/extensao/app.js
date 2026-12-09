@@ -73,6 +73,20 @@
         nome.value = ''; emp.value = '';
       } }, 'Gerar chave'), saida));
 
+    // portais de shopping: contrato do portal -> máquinas do app (botão "Preencher semana com o app")
+    const ct = await SB.from('ext_contratos').select('*').order('portal');
+    $app.append(h('h3', null, 'Contratos dos shoppings'));
+    (ct.data || []).forEach((x) => $app.append(h('div', { class: 'card', style: 'padding:10px' }, h('b', null, x.portal.toUpperCase() + ' · contrato ' + x.contrato), x.descricao ? ' · ' + x.descricao : '', h('div', { class: 'mu' }, 'Máquinas: ' + (x.codigos || []).join(', ')))));
+    const cp = h('select', null, h('option', { value: 'vsweb' }, 'VS Web (Jaraguá)'), h('option', { value: 'ews' }, 'EWS (Franco da Rocha / Limeira)'), h('option', { value: 'bgf' }, 'BGF (Passeio)'));
+    const cn = h('input', { placeholder: 'nº do contrato (ex.: 00491)' }), cdsc = h('input', { placeholder: 'descrição (ex.: MV Box quiosque)' }), ccod = h('input', { placeholder: 'códigos separados por vírgula (ex.: MVT-0006, MVT-0012)' });
+    $app.append(h('div', { class: 'card' }, h('label', null, 'Portal'), cp, h('label', null, 'Contrato'), cn, h('label', null, 'Descrição'), cdsc, h('label', null, 'Máquinas do app'), ccod,
+      h('button', { class: 'sec', style: 'margin-top:8px', onclick: async () => {
+        const cods = ccod.value.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+        if (!cn.value.trim() || !cods.length) return toast('Informe contrato e máquinas.');
+        const r = await SB.from('ext_contratos').upsert({ portal: cp.value, contrato: cn.value.trim(), descricao: cdsc.value.trim() || null, codigos: cods });
+        if (r.error) return toast(r.error.message); toast('Contrato ligado.'); painel();
+      } }, 'Salvar contrato')));
+
     const semMapa = (l.data || []).filter((x) => x.situacao === 'sem_mapa');
     $app.append(h('h3', null, 'Faturamento lido (últimas leituras)'));
     if (!(l.data || []).length) $app.append(h('p', { class: 'mu' }, 'Nenhuma leitura ainda.'));
