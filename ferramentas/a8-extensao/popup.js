@@ -21,3 +21,22 @@ async function desenhar() {
 document.getElementById("agora").onclick = async () => { document.getElementById("agora").textContent = "Verificando..."; await chrome.runtime.sendMessage("rodar-agora"); document.getElementById("agora").textContent = "Verificar agora"; desenhar(); };
 document.getElementById("config").onclick = () => chrome.runtime.openOptionsPage();
 desenhar();
+
+document.getElementById("cmdEnviar").onclick = async () => {
+  const msg = document.getElementById("cmdMsg");
+  const { chave } = await chrome.storage.local.get("chave");
+  if (!chave) { msg.textContent = "Ligue este Chrome ao app primeiro (Configurar › chave)."; return; }
+  const titulo = document.getElementById("cmdTitulo").value.trim();
+  if (titulo.length < 3) { msg.textContent = "Escreva o que precisa ser feito."; return; }
+  const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const link = aba && /^https:\/\//.test(aba.url || "") ? aba.url.split(/[?#]/)[0] : null;
+  msg.textContent = "Enviando...";
+  try {
+    const r = await fetch(A8_APP.url + "/rest/v1/rpc/ext_registrar_comando", { method: "POST", headers: { "apikey": A8_APP.chavePublica, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_token: chave, p_titulo: titulo, p_pedido: document.getElementById("cmdPedido").value.trim(), p_link: link }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || r.status);
+    msg.textContent = (d.acao === "novo" ? "Registrado: " : "Juntado ao comando ") + d.codigo;
+    document.getElementById("cmdTitulo").value = ""; document.getElementById("cmdPedido").value = "";
+  } catch (e) { msg.textContent = "Não enviou: " + (e.message || e); }
+};

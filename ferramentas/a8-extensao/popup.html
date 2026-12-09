@@ -3,4 +3,9 @@
 <table id="lista"></table>
 <div class="linha"><button id="agora">Verificar agora</button><button id="config" class="sec">Configurar</button></div>
 <div class="sub" style="margin-top:8px">Verifica a cada 10 min. ⟳ = entra sozinho (portal simples). Não guarda senha.</div>
-<script src="comum.js"></script><script src="popup.js"></script></body></html>
+<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Registrar comando desta página</summary>
+<div class="linha"><input type="text" id="cmdTitulo" placeholder="O que precisa ser feito (título curto)" maxlength="120"></div>
+<div class="linha"><input type="text" id="cmdPedido" placeholder="Detalhes (opcional)" maxlength="2000"></div>
+<div class="linha"><button id="cmdEnviar">Enviar para a Central</button></div>
+<div id="cmdMsg" class="sub"></div></details>
+<script src="leitores.js"></script><script src="comum.js"></script><script src="popup.js"></script></body></html>

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "A8 Extensão",
-  "version": "1.2.0",
+  "version": "1.5.0",
   "description": "A8 Company: mantém os portais logados, avisa quando um login cai, entra de novo nos portais simples (pelo gerenciador de senhas), lê o faturamento das máquinas sem IA e se atualiza sozinha. Não guarda senha.",
   "permissions": [
     "alarms",
@@ -14,7 +14,8 @@
     "https://vsweb.solpanamby.com.br/*",
     "https://www.easewebservices.com.br/*",
     "https://vmpay.vertitecnologia.com.br/*",
-    "https://koxormltidkmdwxgqbsm.supabase.co/*"
+    "https://koxormltidkmdwxgqbsm.supabase.co/*",
+    "https://app.pagplush.com.br/*"
   ],
   "optional_host_permissions": [
     "https://*/*"
@@ -36,5 +37,35 @@
     "16": "icon16.png",
     "48": "icon48.png",
     "128": "icon128.png"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://app.pagplush.com.br/*"
+      ],
+      "js": [
+        "pagplush-captura.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://app.pagplush.com.br/*"
+      ],
+      "js": [
+        "pagplush-ponte.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://vsweb.solpanamby.com.br/*"
+      ],
+      "js": [
+        "vsweb-preencher.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

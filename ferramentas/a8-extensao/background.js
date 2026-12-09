@@ -138,6 +138,23 @@ chrome.runtime.onInstalled.addListener(agendar);
 chrome.runtime.onStartup.addListener(agendar);
 chrome.alarms.onAlarm.addListener(a => { if (a.name === "a8-rodada") rodada(); if (a.name === "a8-atualizar") autoAtualizar(); });
 chrome.runtime.onMessage.addListener((m, _s, responder) => {
+  if (m && m.tipo === "vendasContrato") { // portais de shopping: busca no app os valores por dia do contrato
+    (async () => {
+      const { chave } = await chrome.storage.local.get("chave");
+      if (!chave) return responder({ erro: "ligue este Chrome ao app (Configurar › chave)" });
+      try {
+        const r = await fetch(A8_APP.url + "/rest/v1/rpc/ext_vendas_contrato", { method: "POST", headers: { "apikey": A8_APP.chavePublica, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_token: chave, p_portal: m.portal, p_contrato: m.contrato, p_inicio: m.inicio, p_fim: m.fim }) });
+        const d = await r.json();
+        responder(r.ok ? d : { erro: d.message || r.status });
+      } catch (e) { responder({ erro: String(e.message || e) }); }
+    })();
+    return true;
+  }
+  if (m && m.tipo === "pagplush") { // guarda a última resposta de cada tipo para o leitor do PagPlush
+    chrome.storage.session.set({ ["pp_" + m.nome]: { quando: Date.now(), dados: m.dados } });
+    return;
+  }
   if (m === "rodar-agora") { rodada().then(() => responder(true)); return true; }
   if (m === "atualizar-selo") { atualizarSelo().then(() => responder(true)); return true; }
 });
