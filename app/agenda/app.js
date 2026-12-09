@@ -153,7 +153,7 @@
     vestirMarca(n);
     const abas = st.papel === 'cliente'
       ? [['agendar', 'Agendar'], ['meus', 'Meus horários'], ['espera', 'Lista de espera'], ['loja', 'Loja']]
-      : [['hoje', 'Agenda'], ['agendar', 'Marcar'], ['clientes', 'Clientes']].concat(gestao() ? [['servicos', 'Serviços'], ['equipe', termo().profs], ['repasse', 'Repasse'], ['loja', 'Loja'], ['marca', 'Marca']] : st.papel === 'profissional' ? [['repasse', 'Meu repasse']] : []);
+      : [['hoje', 'Agenda'], ['agendar', 'Marcar'], ['avisos', 'Avisos'], ['clientes', 'Clientes']].concat(gestao() ? [['servicos', 'Serviços'], ['equipe', termo().profs], ['repasse', 'Repasse'], ['loja', 'Loja'], ['online', 'Online'], ['marca', 'Marca']] : st.papel === 'profissional' ? [['repasse', 'Meu repasse']] : []);
     if (st.negs.length > 1) abas.push(['trocar', 'Trocar']);
     $tabs.textContent = ''; $tabs.hidden = false;
     abas.forEach(([k, l]) => $tabs.append(h('button', { 'data-k': k, onclick: () => (k === 'trocar' ? telaNegocios() : ir(k)) }, l)));
@@ -162,7 +162,7 @@
   function ir(k) {
     st.aba = k; [...$tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.k === k)); limpa();
     if (st.neg.capa_url && (k === 'agendar' || k === 'hoje')) $app.append(h('div', { class: 'capa', style: `background-image:url("${encodeURI(st.neg.capa_url)}")` }));
-    ({ agendar: telaAgendar, meus: telaMeus, espera: telaEspera, loja: telaLoja, hoje: telaHoje, clientes: telaClientes, servicos: telaServicos, equipe: telaEquipe, repasse: telaRepasse, marca: telaMarca })[k]();
+    ({ agendar: telaAgendar, meus: telaMeus, espera: telaEspera, loja: telaLoja, hoje: telaHoje, avisos: telaAvisos, online: telaOnline, clientes: telaClientes, servicos: telaServicos, equipe: telaEquipe, repasse: telaRepasse, marca: telaMarca })[k]();
   }
 
   // ---------- agendar (cliente ou equipe) ----------
@@ -214,6 +214,9 @@
     ags.forEach((a) => {
       const futuro = new Date(a.inicio) > new Date() && ['marcado', 'confirmado'].includes(a.status);
       $app.append(h('div', { class: 'card' }, h('b', null, `${a.agd_servicos?.nome} · ${dataHora(a.inicio)}`), ' ', h('span', { class: 'pill' + (a.status === 'confirmado' ? ' ok' : '') }, a.status),
+          a.origem === 'online' && h('span', { class: 'pill' }, 'online'),
+          a.sinal_status === 'aguardando' && h('span', { class: 'pill', style: 'color:#ffb84d;border-color:#ffb84d' }, `sinal ${brl(a.sinal_valor)} pendente`),
+          a.sinal_status === 'pago' && h('span', { class: 'pill ok' }, `sinal ${brl(a.sinal_valor)} pago`),
         h('div', { class: 'mu' }, `${a.agd_profissionais?.nome} · ${brl(a.valor)}`),
         futuro && h('div', { class: 'row', style: 'margin-top:10px' },
           a.status === 'marcado' && h('button', { class: 'pri', onclick: async () => { await rpc('agd_confirmar', { p_ag: a.id }); toast('Presença confirmada.'); ir('meus'); } }, 'Confirmar presença'),
@@ -277,14 +280,18 @@
     async function carregar() {
       lista.textContent = '';
       const ini = new Date(dia.value + 'T00:00:00-03:00').toISOString(), fim = new Date(dia.value + 'T23:59:59-03:00').toISOString();
-      let q = SB.from('agd_agendamentos').select('id,inicio,fim,status,valor,prof_id,agd_servicos(nome),agd_profissionais(nome),agd_clientes(nome,telefone)').eq('negocio_id', st.neg.id).gte('inicio', ini).lte('inicio', fim).order('inicio');
+      let q = SB.from('agd_agendamentos').select('id,inicio,fim,status,valor,prof_id,origem,sinal_valor,sinal_status,agd_servicos(nome),agd_profissionais(nome),agd_clientes(nome,telefone)').eq('negocio_id', st.neg.id).gte('inicio', ini).lte('inicio', fim).order('inicio');
       const ags = await sel(q);
       if (!ags.length) return lista.append(h('p', { class: 'mu' }, 'Nenhum horário neste dia.'));
       ags.forEach((a) => {
         const aberto = ['marcado', 'confirmado'].includes(a.status);
         lista.append(h('div', { class: 'card' }, h('b', null, `${hora(a.inicio)}–${hora(a.fim)} · ${a.agd_clientes?.nome}`), ' ', h('span', { class: 'pill' + (a.status === 'confirmado' ? ' ok' : '') }, a.status),
+          a.origem === 'online' && h('span', { class: 'pill' }, 'online'),
+          a.sinal_status === 'aguardando' && h('span', { class: 'pill', style: 'color:#ffb84d;border-color:#ffb84d' }, `sinal ${brl(a.sinal_valor)} pendente`),
+          a.sinal_status === 'pago' && h('span', { class: 'pill ok' }, `sinal ${brl(a.sinal_valor)} pago`),
           h('div', { class: 'mu' }, `${a.agd_servicos?.nome} com ${a.agd_profissionais?.nome} · ${brl(a.valor)}`),
           aberto && h('div', { class: 'row', style: 'margin-top:10px' },
+            a.sinal_status === 'aguardando' && h('button', { class: 'pri', onclick: async () => { if (!confirmar(`Confirma que o sinal de ${brl(a.sinal_valor)} caiu na conta?`)) return; await rpc('agd_sinal_recebido', { p_ag: a.id }); toast('Sinal confirmado. Horário garantido.'); carregar(); } }, 'Sinal recebido'),
             h('button', { class: 'pri', onclick: () => concluir(a) }, 'Atender'),
             h('button', { class: 'sec', onclick: async () => { await rpc('agd_marcar_falta', { p_ag: a.id }); carregar(); } }, 'Faltou'),
             h('button', { class: 'dan', onclick: async () => { if (!confirmar('Cancelar? O cliente é avisado e a vaga vai para a lista de espera.')) return; await rpc('agd_cancelar', { p_ag: a.id }); carregar(); } }, 'Cancelar'))));
@@ -390,6 +397,62 @@
   }
 
   // marca do negócio + brinde do C-0778 (manual e história da marca, assinado pela A8)
+  // ---------- avisos: confirmação e lembrete enviados pelo WhatsApp da equipe (sem custo, sem robô) ----------
+  async function telaAvisos() {
+    const lista = h('div');
+    $app.append(h('h2', null, 'Avisos para enviar'),
+      h('p', { class: 'mu' }, 'Confirmações e lembretes que já estão na hora. Toque em "Enviar no WhatsApp": a mensagem abre pronta no seu WhatsApp, é só mandar.'), lista);
+    async function carregar() {
+      lista.textContent = '';
+      const r = await SB.rpc('agd_avisos_equipe', { p_negocio: st.neg.id });
+      if (r.error) return erro(r.error);
+      const av = r.data || [];
+      if (!av.length) return lista.append(h('p', { class: 'mu' }, 'Nada para enviar agora. 👍'));
+      av.forEach((v) => {
+        const tel = so(v.telefone); const num = tel.length <= 11 ? '55' + tel : tel;
+        lista.append(h('div', { class: 'card' }, h('b', null, v.cliente || 'Cliente'), ' ', h('span', { class: 'pill' }, v.tipo),
+          h('p', { style: 'margin:8px 0' }, v.texto),
+          h('div', { class: 'row' },
+            tel ? h('a', { class: 'pri', style: 'text-align:center;padding:11px;border-radius:10px;font-weight:600;text-decoration:none', target: '_blank', rel: 'noopener',
+              href: `https://wa.me/${num}?text=${encodeURIComponent(v.texto)}`, onclick: () => setTimeout(async () => { await rpc('agd_aviso_marcar', { p_id: v.id, p_enviado: true }); carregar(); }, 800) }, 'Enviar no WhatsApp')
+              : h('span', { class: 'mu' }, 'Cliente sem telefone'),
+            h('button', { class: 'sec', onclick: async () => { await rpc('agd_aviso_marcar', { p_id: v.id, p_enviado: false }); carregar(); } }, 'Descartar'))));
+      });
+    }
+    carregar();
+  }
+
+  // ---------- página online + sinal por Pix ----------
+  function telaOnline() {
+    const n = st.neg;
+    const ativo = h('input', { type: 'checkbox', style: 'width:auto', checked: !!n.agenda_online });
+    const sugestao = String(n.nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+    const slug = h('input', { value: n.slug || sugestao, placeholder: 'studio-da-ana' });
+    const pct = h('select', null, [0, 10, 20, 30, 50, 100].map((v) => h('option', { value: v, selected: (n.sinal_pct || 0) === v }, v ? `${v}% do valor` : 'Não cobrar sinal')));
+    const chave = h('input', { value: n.pix_chave || '', placeholder: 'CPF, CNPJ, e-mail, celular ou chave aleatória' });
+    const pnome = h('input', { value: n.pix_nome || '', maxlength: 25, placeholder: 'Nome do recebedor (como no banco)' });
+    const pcid = h('input', { value: n.pix_cidade || n.cidade || '', maxlength: 15, placeholder: 'Cidade' });
+    const link = () => `${location.origin}/app/agenda/marcar/?n=${encodeURIComponent(slug.value.trim().toLowerCase())}`;
+    const verLink = h('p', { class: 'mu', style: 'word-break:break-all' });
+    const atualiza = () => { verLink.textContent = link(); }; slug.oninput = atualiza; atualiza();
+    $app.append(h('h2', null, 'Agenda online'),
+      h('p', { class: 'mu' }, 'A cliente marca sozinha por um link, sem baixar app e sem criar conta. Coloque o link na bio do Instagram e no WhatsApp.'),
+      h('div', { class: 'card' },
+        h('label', { style: 'display:flex;gap:8px;align-items:center;color:var(--tx)' }, ativo, 'Ligar agendamento online'),
+        campo('Endereço da sua página (só letras minúsculas, números e hífen)', slug), verLink,
+        h('div', { class: 'row' },
+          h('button', { class: 'sec', onclick: async () => { try { await navigator.clipboard.writeText(link()); toast('Link copiado.'); } catch (e) { toast(link()); } } }, 'Copiar link'),
+          h('a', { class: 'sec', style: 'text-align:center;padding:11px;border-radius:10px;font-weight:600;text-decoration:none;color:var(--tx)', href: link(), target: '_blank', rel: 'noopener', onclick: (e) => { e.currentTarget.href = link(); } }, 'Ver página'))),
+      h('div', { class: 'card' }, h('h3', null, 'Sinal para garantir o horário'),
+        h('p', { class: 'mu' }, 'Diminui falta. A cliente paga pelo Pix na hora; se não pagar em 1 hora, o horário volta a ficar livre sozinho. Quando o dinheiro cair, toque em "Sinal recebido" na Agenda.'),
+        campo('Quanto cobrar', pct), campo('Chave Pix', chave), h('div', { class: 'row' }, campo('Nome do recebedor', pnome), campo('Cidade', pcid))),
+      h('button', { class: 'pri', style: 'width:100%', onclick: async () => {
+        await rpc('agd_salvar_online', { p_negocio: n.id, p_ativo: ativo.checked, p_slug: slug.value, p_sinal_pct: +pct.value, p_pix_chave: chave.value, p_pix_nome: pnome.value, p_pix_cidade: pcid.value });
+        Object.assign(n, { agenda_online: ativo.checked, slug: slug.value.trim().toLowerCase(), sinal_pct: +pct.value, pix_chave: chave.value.trim(), pix_nome: pnome.value.trim().toUpperCase(), pix_cidade: pcid.value.trim().toUpperCase() });
+        toast(ativo.checked ? 'Agenda online ligada. Copie o link e divulgue.' : 'Salvo.');
+      } }, 'Salvar'));
+  }
+
   function telaMarca() {
     const n = st.neg;
     const logo = h('input', { value: n.logo_url || '', placeholder: 'https://… link do logo' }), capa = h('input', { value: n.capa_url || '', placeholder: 'https://… link da capa' });

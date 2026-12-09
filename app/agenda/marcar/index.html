@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agendar horário</title>
+<meta name="description" content="Marque seu horário online, sem baixar app.">
+<meta name="theme-color" content="#0C0C0E">
+<meta name="robots" content="noindex">
+<style>
+:root{--p:#4DFF3B;--pt:#000;--bg:#0C0C0E;--bg2:#16161A;--bd:#26262c;--mu:#A6A6AE;--tx:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;font-size:15px}
+main{max-width:560px;margin:0 auto;padding:16px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin:6px 0 12px}header img{height:48px;width:48px;border-radius:12px;object-fit:contain;background:#fff}
+h1{font-size:21px;margin:0}h2{font-size:17px;margin:18px 0 8px}
+.capa{height:140px;border-radius:14px;background-size:cover;background-position:center;margin-bottom:10px}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
+.op{display:block;width:100%;text-align:left;background:var(--bg2);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:6px 0;font:inherit;cursor:pointer}
+.op.on{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}.op small{color:var(--mu)}
+.dias{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.dias button{flex:0 0 auto;min-width:64px;background:#202026;color:var(--tx);border:0;border-radius:10px;padding:8px;font:inherit;cursor:pointer}
+.dias button.on,.slots button.on{background:var(--p);color:var(--pt)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}.slots button{background:#202026;color:var(--tx);border:0;border-radius:10px;padding:10px 4px;font:inherit;cursor:pointer}
+label{display:block;font-size:12px;color:var(--mu);margin:10px 0 4px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--bd);background:#0f0f12;color:var(--tx);font:inherit}
+.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;background:var(--p);color:var(--pt);margin-top:14px;text-align:center;text-decoration:none}
+.btn.sec{background:#24242a;color:var(--tx)}.mu{color:var(--mu);font-size:13px}
+.pix{background:#fff;color:#000;border-radius:14px;padding:16px;text-align:center}.pix textarea{width:100%;font-size:11px;border-radius:8px;padding:8px;height:70px}
+.ok{color:var(--p);font-weight:700}.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 14px;border-radius:10px;font-weight:600;max-width:92%}
+footer{margin-top:30px;text-align:center;color:var(--mu);font-size:12px}
+</style>
+</head>
+<body>
+<main id="app"><p class="mu">Carregando…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+/* A8 Agenda — página pública de agendamento (sem conta). Só funções públicas do banco: o negócio decide se liga.
+   Texto sempre por textContent. Dados da cliente: só nome e WhatsApp, usados para o estabelecimento confirmar o horário. */
+(function () {
+  'use strict';
+  const SB = supabase.createClient('https://koxormltidkmdwxgqbsm.supabase.co', 'sb_publishable_J7Ps1yZ4BPvFMof7coAAuQ_xO4I5QIe');
+  const TZ = 'America/Sao_Paulo';
+  const $app = document.getElementById('app');
+  const q = new URLSearchParams(location.search);
+  const slug = (q.get('n') || '').toLowerCase();
+  const st = { neg: null, serv: null, prof: null, dia: null, slot: null };
+  function h(tag, attrs, ...f) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v === true ? '' : v); }
+    for (const x of f.flat()) if (x != null && x !== false) e.append(x instanceof Node ? x : document.createTextNode(String(x)));
+    return e;
+  }
+  const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: TZ, weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const diaISO = (soma) => new Date(Date.now() + soma * 864e5).toLocaleDateString('en-CA', { timeZone: TZ });
+  function toast(m) { const t = h('div', { class: 'toast' }, m); document.body.append(t); setTimeout(() => t.remove(), 3500); }
+  const msg = (e) => String((e && e.message) || e || 'Erro').replace(/^.*?ERROR:\s*/, '');
+
+  // ---------- Pix copia e cola (padrão EMV do Banco Central) ----------
+  const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  const ascii = (s, n) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .\-@+]/g, '').toUpperCase().slice(0, n);
+  function crc16(s) { let c = 0xFFFF; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+  function pixPayload(chave, nome, cidade, valor, txid) {
+    const p = tlv('00', '01') + tlv('26', tlv('00', 'br.gov.bcb.pix') + tlv('01', chave.trim())) + tlv('52', '0000') + tlv('53', '986')
+      + tlv('54', Number(valor).toFixed(2)) + tlv('58', 'BR') + tlv('59', ascii(nome, 25) || 'RECEBEDOR') + tlv('60', ascii(cidade, 15) || 'BRASIL')
+      + tlv('62', tlv('05', (txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***')) + '6304';
+    return p + crc16(p);
+  }
+  function caixaPix(pix, valor, cod) {
+    const code = pixPayload(pix.chave, pix.nome, pix.cidade, valor, 'A8' + cod.slice(0, 20));
+    const qr = qrcode(0, 'M'); qr.addData(code); qr.make();
+    const img = h('div'); img.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2 });
+    const ta = h('textarea', { readonly: true }); ta.value = code;
+    return h('div', { class: 'pix' }, h('b', null, `Sinal: ${brl(valor)}`), img, h('p', { style: 'font-size:13px' }, 'Abra o app do seu banco, escolha Pix › Ler QR code ou Pix copia e cola.'), ta,
+      h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(code); toast('Código Pix copiado.'); } catch (e) { ta.select(); } } }, 'Copiar código Pix'));
+  }
+
+  // ---------- telas ----------
+  async function iniciar() {
+    if (q.get('c')) return telaConsulta(q.get('c'));
+    if (!slug) return ($app.textContent = '', $app.append(h('h1', null, 'Link incompleto'), h('p', { class: 'mu' }, 'Peça ao estabelecimento o link de agendamento.')));
+    const r = await SB.rpc('agd_pub_negocio', { p_slug: slug });
+    if (r.error || !r.data) { $app.textContent = ''; return $app.append(h('h1', null, 'Agenda indisponível'), h('p', { class: 'mu' }, 'Este estabelecimento não está com o agendamento online ligado. Fale com ele pelo WhatsApp.')); }
+    st.neg = r.data;
+    if (st.neg.cor_primaria) document.documentElement.style.setProperty('--p', st.neg.cor_primaria);
+    document.title = 'Agendar · ' + st.neg.nome;
+    telaEscolha();
+  }
+  function topo() {
+    const n = st.neg; $app.textContent = '';
+    if (n.capa_url) $app.append(h('div', { class: 'capa', style: `background-image:url("${encodeURI(n.capa_url)}")` }));
+    const img = n.logo_url ? h('img', { src: n.logo_url, alt: '' }) : null;
+    $app.append(h('header', null, img, h('div', null, h('h1', null, n.nome), h('div', { class: 'mu' }, n.cidade || ''))));
+  }
+  function telaEscolha() {
+    topo(); const n = st.neg;
+    if (!n.servicos.length) return $app.append(h('p', { class: 'mu' }, 'Nenhum serviço disponível no momento.'));
+    $app.append(h('h2', null, '1. Escolha o serviço'));
+    n.servicos.forEach((s) => $app.append(h('button', { class: 'op' + (st.serv && st.serv.id === s.id ? ' on' : ''), onclick: () => { st.serv = s; st.slot = null; telaEscolha(); } },
+      h('b', null, s.nome), h('br'), h('small', null, `${s.duracao_min} min · ${brl(s.preco)}`))));
+    if (!st.serv) return rodape();
+    if (n.profissionais.length > 1) {
+      $app.append(h('h2', null, '2. Com quem?'));
+      $app.append(h('button', { class: 'op' + (!st.prof ? ' on' : ''), onclick: () => { st.prof = null; st.slot = null; telaEscolha(); } }, h('b', null, 'Tanto faz (primeiro horário livre)')));
+      n.profissionais.forEach((p) => $app.append(h('button', { class: 'op' + (st.prof === p.id ? ' on' : ''), onclick: () => { st.prof = p.id; st.slot = null; telaEscolha(); } }, h('b', null, p.nome))));
+    }
+    $app.append(h('h2', null, (n.profissionais.length > 1 ? '3' : '2') + '. Dia e horário'));
+    const dias = h('div', { class: 'dias' });
+    if (!st.dia) st.dia = diaISO(0);
+    for (let i = 0; i < 21; i++) {
+      const d = diaISO(i), dt = new Date(d + 'T12:00:00-03:00');
+      dias.append(h('button', { class: d === st.dia ? 'on' : '', onclick: () => { st.dia = d; st.slot = null; telaEscolha(); } },
+        i === 0 ? 'Hoje' : dt.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: TZ }).replace('.', ''), h('br'), dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: TZ })));
+    }
+    const slots = h('div', { class: 'slots' }, h('span', { class: 'mu' }, 'Buscando horários…'));
+    $app.append(dias, slots);
+    SB.rpc('agd_pub_horarios', { p_slug: slug, p_servico: st.serv.id, p_dia: st.dia, p_prof: st.prof }).then((r) => {
+      slots.textContent = '';
+      if (r.error) return slots.append(h('span', { class: 'mu' }, msg(r.error)));
+      const vistos = new Set(); const lista = (r.data || []).filter((x) => !vistos.has(x.inicio) && vistos.add(x.inicio));
+      if (!lista.length) return slots.append(h('span', { class: 'mu' }, 'Sem horário livre neste dia. Tente outro.'));
+      lista.forEach((x) => slots.append(h('button', { class: st.slot && st.slot.inicio === x.inicio ? 'on' : '', onclick: () => { st.slot = r.data.find((y) => y.inicio === x.inicio); telaEscolha(); setTimeout(() => document.getElementById('fim').scrollIntoView({ behavior: 'smooth' }), 50); } }, hora(x.inicio))));
+    });
+    if (st.slot) {
+      const nome = h('input', { autocomplete: 'name', placeholder: 'Seu nome' }), tel = h('input', { inputmode: 'tel', autocomplete: 'tel', placeholder: '(16) 99999-9999' });
+      const sinal = Math.round(st.serv.preco * n.sinal_pct) / 100;
+      const bt = h('button', { class: 'btn', onclick: async () => {
+        bt.disabled = true; bt.textContent = 'Marcando…';
+        const r = await SB.rpc('agd_pub_agendar', { p_slug: slug, p_servico: st.serv.id, p_prof: st.slot.prof_id, p_inicio: st.slot.inicio, p_nome: nome.value, p_telefone: tel.value });
+        if (r.error) { bt.disabled = false; bt.textContent = 'Confirmar agendamento'; toast(msg(r.error)); if (/ocupado/.test(r.error.message)) { st.slot = null; telaEscolha(); } return; }
+        try { localStorage.setItem('a8agenda.ultimo.' + slug, r.data.codigo); } catch (e) {}
+        history.replaceState(null, '', `?n=${encodeURIComponent(slug)}&c=${r.data.codigo}`);
+        telaConsulta(r.data.codigo, true);
+      } }, 'Confirmar agendamento');
+      $app.append(h('div', { class: 'card', id: 'fim' }, h('b', null, `${st.serv.nome} · ${dataHora(st.slot.inicio)}`), h('div', { class: 'mu' }, `com ${st.slot.prof_nome} · ${brl(st.serv.preco)}`),
+        h('label', null, 'Seu nome'), nome, h('label', null, 'Seu WhatsApp (para confirmação e lembrete)'), tel,
+        sinal > 0 && h('p', { class: 'mu' }, `Para garantir o horário, o estabelecimento pede um sinal de ${brl(sinal)} pelo Pix (o resto você paga no dia). Sem o sinal em 1 hora, o horário volta a ficar livre.`),
+        h('p', { class: 'mu' }, 'Usamos seu nome e WhatsApp só para este agendamento.'), bt));
+    }
+    rodape();
+  }
+  async function telaConsulta(cod, novo) {
+    const r = await SB.rpc('agd_pub_consultar', { p_codigo: cod });
+    $app.textContent = '';
+    if (r.error || !r.data) return $app.append(h('h1', null, 'Agendamento não encontrado'));
+    const a = r.data;
+    const status = a.status === 'cancelado' ? (a.sinal_status === 'expirado' ? 'Cancelado: o sinal não foi pago a tempo' : 'Cancelado')
+      : a.sinal_status === 'aguardando' ? 'Aguardando o sinal' : a.status === 'concluido' ? 'Atendido' : 'Confirmado ✔';
+    $app.append(h('h1', null, novo ? (a.sinal_status === 'aguardando' ? 'Falta só o sinal!' : 'Horário marcado! 🎉') : a.negocio),
+      h('div', { class: 'card' }, h('b', null, a.servico), h('div', null, dataHora(a.inicio)), h('div', { class: 'mu' }, `com ${a.profissional} · ${a.negocio}`),
+        h('p', { class: a.status === 'cancelado' ? 'mu' : 'ok' }, status)));
+    if (a.sinal_status === 'aguardando' && a.pix && a.pix.chave) $app.append(caixaPix(a.pix, a.sinal_valor, cod),
+      h('p', { class: 'mu' }, 'Depois de pagar, o estabelecimento confirma o recebimento e o status muda aqui.'),
+      h('button', { class: 'btn sec', onclick: () => telaConsulta(cod) }, 'Atualizar status'));
+    if (a.whatsapp) $app.append(h('a', { class: 'btn sec', target: '_blank', rel: 'noopener', href: `https://wa.me/${a.whatsapp.length <= 11 ? '55' + a.whatsapp : a.whatsapp}?text=${encodeURIComponent('Olá! Marquei ' + a.servico + ' para ' + dataHora(a.inicio) + '.' + (a.sinal_status === 'aguardando' ? ' Já paguei o sinal, segue o comprovante.' : ''))}` }, 'Falar no WhatsApp'));
+    if (['marcado', 'confirmado'].includes(a.status) && new Date(a.inicio) - Date.now() > a.cancelar_ate_horas * 36e5)
+      $app.append(h('button', { class: 'btn sec', onclick: async () => {
+        if (!confirm('Cancelar este horário?')) return;
+        const c = await SB.rpc('agd_pub_cancelar', { p_codigo: cod }); if (c.error) return toast(msg(c.error)); toast('Horário cancelado.'); telaConsulta(cod);
+      } }, 'Cancelar horário'));
+    $app.append(h('p', { class: 'mu', style: 'margin-top:14px' }, 'Guarde este link: por ele você acompanha ou cancela o horário.'));
+    if (a.slug) $app.append(h('a', { class: 'btn sec', href: `?n=${encodeURIComponent(a.slug)}` }, 'Marcar outro horário'));
+    rodape();
+  }
+  function rodape() { $app.append(h('footer', null, 'Agenda online por A8 Company')); }
+  iniciar();
+})();
+</script>
+</body>
+</html>
