@@ -37,7 +37,7 @@
     limpa();
     const [c, l, m] = await Promise.all([
       SB.from('ext_chromes').select('id,nome,empresa_slug,ativo,versao,status,ultimo_contato,criado_em').order('nome'),
-      SB.from('ext_leituras').select('fonte,dia,nome_portal,valor,qtd,codigo,situacao,recebido_em').order('recebido_em', { ascending: false }).limit(30),
+      SB.from('ext_leituras').select('fonte,dia,nome_portal,valor,qtd,codigo,situacao,recebido_em').neq('fonte', 'comando').order('recebido_em', { ascending: false }).limit(30),
       SB.from('ext_mapa_maquinas').select('*')
     ]);
     if (c.error) { $app.append(h('div', { class: 'card' }, 'Este painel é só do dono.')); return; }
