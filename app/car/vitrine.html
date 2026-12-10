@@ -68,8 +68,11 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:20px}
     if (!v.carros.length) $app.append(h('p', { class: 'mu' }, 'Em breve, novos carros por aqui.'));
     const g = h('div', { class: 'grade' });
     v.carros.forEach((c) => {
-      const foto = h('div', { class: 'foto' }, fotoOk(c.fotos[0]) ? null : 'Foto em breve');
-      if (fotoOk(c.fotos[0])) foto.style.backgroundImage = 'url("' + encodeURI(c.fotos[0]) + '")';
+      const fts = (c.fotos || []).filter(fotoOk); let i = 0;
+      const cont = h('span', { style: 'position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:2px 8px;border-radius:99px' });
+      const foto = h('div', { class: 'foto', style: 'position:relative;cursor:' + (fts.length > 1 ? 'pointer' : 'default') }, fts.length ? null : 'Foto em breve', fts.length > 1 ? cont : null);
+      const mostra = () => { if (!fts.length) return; foto.style.backgroundImage = 'url("' + encodeURI(fts[i]) + '")'; cont.textContent = (i + 1) + '/' + fts.length + ' ›'; };
+      foto.onclick = () => { if (fts.length > 1) { i = (i + 1) % fts.length; mostra(); } }; mostra();
       g.append(h('div', { class: 'card' }, foto,
         h('b', null, c.marca + ' ' + c.modelo + (c.versao ? ' ' + c.versao : '')),
         h('div', { class: 'mu' }, [c.ano_modelo, c.km != null ? Number(c.km).toLocaleString('pt-BR') + ' km' : null, c.cor, c.cambio].filter(Boolean).join(' · ')),
