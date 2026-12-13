@@ -115,7 +115,7 @@
   function abrirRevenda(r) {
     st.rev = r; try { localStorage.setItem('a8car.rev', r.id); } catch (e) {}
     vestirMarca(r);
-    const abas = [['estoque', 'Estoque'], ['leads', 'Leads'], ['vitrine', 'Vitrine']].concat(gestao() ? [['equipe', 'Equipe']] : []);
+    const abas = [['estoque', 'Estoque']].concat(gestao() ? [['repasse', 'Repasse']] : [], [['rede', 'Rede'], ['leads', 'Leads'], ['vitrine', 'Vitrine']], gestao() ? [['equipe', 'Equipe']] : []);
     if (st.acesso.revendas.length > 1 || st.acesso.admin) abas.push(['trocar', 'Trocar']);
     $tabs.textContent = ''; $tabs.hidden = false;
     abas.forEach(([k, l]) => $tabs.append(h('button', { 'data-k': k, onclick: () => (k === 'trocar' ? telaRevendas() : ir(k)) }, l)));
@@ -123,7 +123,7 @@
   }
   function ir(k) {
     st.aba = k; [...$tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.k === k));
-    limpa(); ({ estoque: telaEstoque, leads: telaLeads, vitrine: telaVitrine, equipe: telaEquipe })[k]();
+    limpa(); ({ estoque: telaEstoque, repasse: telaRepasse, rede: telaRede, leads: telaLeads, vitrine: telaVitrine, equipe: telaEquipe })[k]();
   }
 
   // ---------- estoque ----------
@@ -170,7 +170,50 @@
           toast('Carro salvo.');
           const lista = await rpc('car_estoque', { p_tenant: st.rev.id }); telaCarro(lista.find((x) => x.id === id));
         } }, c ? 'Salvar alterações' : 'Cadastrar carro') : null));
-    if (c) $app.append(await blocoChecklist(c));
+    if (c) $app.append(await blocoFotos(c), await blocoChecklist(c));
+  }
+
+  // ---------- fotos (vão para a vitrine) ----------
+  async function comprimir(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error('Não consegui ler a foto.')); i.src = url; });
+      for (const [lado, q] of [[1600, 0.82], [1280, 0.75], [960, 0.7]]) {
+        const esc = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * esc); cv.height = Math.round(img.naturalHeight * esc);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', q));
+        if (b && b.size < 1000000) return b;
+      }
+      throw new Error('Foto grande demais.');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function blocoFotos(c) {
+    const fotos = await rpc('car_fotos', { p_carro: c.id });
+    const inp = h('input', { type: 'file', accept: 'image/*', multiple: true });
+    const enviar = h('button', { class: 'sec', style: 'margin-top:8px', onclick: async () => {
+      if (!inp.files.length) return toast('Escolha as fotos.');
+      enviar.disabled = true; let n = 0;
+      for (const f of [...inp.files].slice(0, 20)) {
+        try {
+          const nome = c.id + '/' + Date.now() + '-' + n + '.jpg';
+          const up = await SB.storage.from('a8car-fotos').upload(nome, await comprimir(f), { contentType: 'image/jpeg', upsert: false });
+          if (up.error) throw up.error;
+          await rpc('car_foto_salvar', { p_carro: c.id, p_url: SB.storage.from('a8car-fotos').getPublicUrl(nome).data.publicUrl, p_publica: true });
+          n++; enviar.textContent = 'Enviando… ' + n;
+        } catch (e) { erro(e); }
+      }
+      toast(n + ' foto(s) enviada(s).'); const l = await rpc('car_estoque', { p_tenant: st.rev.id }); telaCarro(l.find((x) => x.id === c.id));
+    } }, 'Enviar fotos');
+    const grade = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px' },
+      fotos.map((f, i) => h('div', null,
+        h('div', { style: 'height:72px;border-radius:8px;background:#202026 center/cover no-repeat;background-image:url("' + encodeURI(f.caminho) + '")' + (i === 0 ? ';outline:2px solid var(--a8-primaria)' : '') }),
+        h('div', { class: 'row', style: 'gap:4px;margin-top:4px' },
+          i ? h('button', { class: 'sec', style: 'padding:4px;font-size:11px', onclick: async () => { await rpc('car_foto_capa', { p_foto: f.id }); telaCarro(c); } }, 'Capa') : h('span', { class: 'pill ok', style: 'text-align:center' }, 'capa'),
+          h('button', { class: 'dan', style: 'padding:4px;font-size:11px', onclick: async () => { if (!confirmar('Remover esta foto?')) return; await rpc('car_foto_remover', { p_foto: f.id }); telaCarro(c); } }, 'Tirar')))));
+    return h('div', null, h('h3', null, 'Fotos (' + fotos.length + ')'),
+      h('div', { class: 'card' }, fotos.length ? grade : h('p', { class: 'mu' }, 'Sem fotos. A primeira vira a capa na vitrine. Dica: frente, traseira, laterais, painel, bancos e motor.'),
+        h('div', { style: 'margin-top:10px' }, inp), enviar));
   }
 
   async function blocoChecklist(c) {
@@ -213,6 +256,7 @@
           faltam.length && !['publicado', 'vendido'].includes(c.status) ? h('p', { class: 'mu' }, 'Para publicar ainda falta: ' + faltam.join(', ') + '. O sistema não deixa publicar sem isso.') : null,
           h('div', { class: 'row' },
             !['publicado', 'vendido'].includes(c.status) ? h('button', { class: 'pri', onclick: async () => { await rpc('car_status', { p_carro: c.id, p_status: 'publicado' }); toast('Publicado!'); ir('estoque'); } }, 'Publicar') : null,
+            c.status === 'publicado' && c.canal_atacado ? h('button', { class: 'pri', onclick: () => telaRepasseNovo(c) }, 'Mandar para repasse') : null,
             c.status === 'publicado' ? h('button', { class: 'sec', onclick: async () => { await rpc('car_status', { p_carro: c.id, p_status: 'reservado' }); toast('Reservado.'); ir('estoque'); } }, 'Reservar') : null,
             ['publicado', 'reservado'].includes(c.status) ? h('button', { class: 'sec', onclick: async () => { if (!confirmar('Marcar como vendido?')) return; await rpc('car_status', { p_carro: c.id, p_status: 'vendido' }); toast('Vendido!'); ir('estoque'); } }, 'Vendido') : null,
             c.origem === 'consignado' && !['vendido', 'devolvido'].includes(c.status) ? h('button', { class: 'dan', onclick: async () => { if (!confirmar('Devolver o carro ao dono?')) return; await rpc('car_status', { p_carro: c.id, p_status: 'devolvido' }); ir('estoque'); } }, 'Devolver') : null))) : null);
@@ -220,6 +264,123 @@
   // confirmação dentro da página (sem janelas do navegador)
   let _confirmado = null;
   function confirmar(msg) { if (_confirmado === msg) { _confirmado = null; return true; } _confirmado = msg; toast(msg + ' Toque de novo para confirmar.'); setTimeout(() => { if (_confirmado === msg) _confirmado = null; }, 5000); return false; }
+
+  // ---------- repasse entre lojistas (v1) ----------
+  const REP = { aberta: 'Aberto', encerrada_vencedor: 'Vendido na rede', encerrada_abaixo_minimo: 'Abaixo do mínimo — decidir',
+    aceita_pelo_dono: 'Oferta aceita', recusada_pelo_dono: 'Oferta recusada', sem_lances: 'Sem lances', cancelada: 'Cancelado' };
+  const falta = (iso) => { const ms = new Date(iso) - Date.now(); if (ms <= 0) return 'encerrado';
+    const hh = Math.floor(ms / 3600000), mm = Math.floor((ms % 3600000) / 60000); return (hh ? hh + 'h ' : '') + mm + 'min'; };
+
+  // rascunho de anúncio feito no próprio aparelho (sem IA paga): o lojista revisa antes de usar
+  function rascunhoAnuncio(c) {
+    const partes = [c.marca + ' ' + c.modelo + (c.versao ? ' ' + c.versao : ''), c.ano_modelo, c.km != null ? km(c.km) : null, c.cor, c.cambio, c.combustivel].filter(Boolean);
+    return partes.join(' · ') + '.\nCarro conferido nas 5 portas do antifraude e com laudo cautelar aprovado. ' +
+      'Repasse no estado em que se encontra, com o checklist de avarias e as fotos do anúncio. Documentação em dia para transferência.';
+  }
+
+  async function telaRepasseNovo(c) {
+    limpa();
+    let sug = null;
+    try { sug = await rpc('car_repasse_sugestao', { p_carro: c.id }); } catch (e) { sug = null; }
+    const horas = h('select', null, [['24', '24 horas (leilão)'], ['12', '12 horas'], ['4', '4 horas'], ['1', '1 hora']].map(([v, t]) => h('option', { value: v }, t)));
+    const ini = h('input', { inputmode: 'numeric', placeholder: 'lance inicial', value: sug && sug.sugestao_inicial ? String(sug.sugestao_inicial) : '' });
+    const cj = h('input', { inputmode: 'numeric', placeholder: 'opcional', value: '' });
+    const texto = h('textarea', { rows: '5' }); texto.value = rascunhoAnuncio(c);
+    $app.append(h('button', { class: 'sec', onclick: () => telaCarro(c) }, '← Carro'),
+      h('h2', null, 'Mandar para repasse'),
+      h('p', { class: 'mu' }, c.marca + ' ' + c.modelo + ' · só lojistas com CNPJ verificado da rede A8 Car veem e dão lance.'),
+      h('div', { class: 'card' }, h('h3', null, 'Preço sugerido'),
+        sug ? h('div', null,
+          h('div', { class: 'row' }, h('span', null, 'FIPE no cadastro'), h('b', { style: 'flex:0;white-space:nowrap' }, brl(sug.fipe))),
+          h('div', { class: 'row' }, h('span', null, 'Média da rede (' + (sug.amostras_rede || 0) + ' repasses)'), h('b', { style: 'flex:0;white-space:nowrap' }, brl(sug.media_rede))),
+          h('div', { class: 'row' }, h('span', null, 'Seu preço mínimo'), h('b', { style: 'flex:0;white-space:nowrap' }, brl(sug.preco_minimo))),
+          h('p', { class: 'mu' }, 'Base: ' + sug.base + '. ' + sug.aviso))
+          : h('p', { class: 'mu' }, 'Sem sugestão agora. Defina você o lance inicial.')),
+      h('div', { class: 'card' },
+        campo('Duração', horas),
+        h('div', { class: 'row' }, campo('Lance inicial (R$)', ini), campo('"Compre já" (R$)', cj)),
+        h('p', { class: 'mu' }, 'Se ninguém chegar ao seu preço mínimo, você tem 24h para aceitar ou recusar a maior oferta. Cada lance fica registrado para sempre.'),
+        campo('Texto do anúncio (rascunho — revise)', texto),
+        h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => {
+          const id = await rpc('car_repasse_abrir', { p_carro: c.id, p_horas: Number(horas.value), p_preco_inicial: so(ini.value) ? Number(so(ini.value)) : null,
+            p_compre_ja: so(cj.value) ? Number(so(cj.value)) : null, p_incremento: null });
+          toast('Repasse aberto na rede.'); if (id) ir('repasse');
+        } }, 'Abrir repasse')));
+  }
+
+  async function telaRepasse() {
+    const lista = await rpc('car_repasse_minhas', { p_tenant: st.rev.id });
+    $app.append(h('h2', null, 'Repasse — seus carros na rede'),
+      h('p', { class: 'mu' }, 'Para mandar um carro: Estoque › carro publicado no atacado › "Mandar para repasse".'));
+    if (!lista.length) $app.append(h('div', { class: 'card mu' }, 'Nenhum repasse ainda.'));
+    lista.forEach((r) => {
+      const acoes = h('div', { class: 'row', style: 'margin-top:8px' });
+      if (r.status === 'encerrada_abaixo_minimo' && r.prazo_dono_ate && new Date(r.prazo_dono_ate) > new Date()) {
+        acoes.append(h('button', { class: 'pri', onclick: async () => { await rpc('car_repasse_responder', { p_disputa: r.id, p_aceita: true }); toast('Oferta aceita.'); ir('repasse'); } }, 'Aceitar ' + brl(r.valor_final)),
+          h('button', { class: 'dan', onclick: async () => { await rpc('car_repasse_responder', { p_disputa: r.id, p_aceita: false }); toast('Oferta recusada. O carro volta ao estoque.'); ir('repasse'); } }, 'Recusar'));
+      }
+      if (['encerrada_vencedor', 'aceita_pelo_dono'].includes(r.status) && !r.fechada_em) {
+        acoes.append(h('button', { class: 'pri', onclick: async () => {
+          if (!confirmar('Fechar o repasse com ' + (r.vencedor || 'o comprador') + ' por ' + brl(r.valor_final) + '?')) return;
+          const f = await rpc('car_repasse_fechar', { p_disputa: r.id });
+          limpa(); $app.append(h('h2', null, 'Repasse fechado'), h('div', { class: 'card' }, h('p', null, 'Venda registrada no atacado. O que falta:'),
+            h('ul', null, (f.pendencias || []).map((x) => h('li', null, x)))), h('button', { class: 'sec', onclick: () => ir('repasse') }, '← Repasse'));
+        } }, 'Fechar repasse'));
+      }
+      acoes.append(h('button', { class: 'sec', onclick: () => telaHistorico(r.id, r.carro) }, 'Lances (' + r.total_lances + ')'));
+      $app.append(h('div', { class: 'card' },
+        h('div', { class: 'row' }, h('b', null, r.carro + (r.ano ? ' ' + r.ano : '')), h('span', { class: 'pill' + (r.status === 'aberta' ? ' ok' : ''), style: 'flex:0;white-space:nowrap' }, REP[r.status] || r.status)),
+        h('div', { class: 'mu' }, r.status === 'aberta' ? 'Termina em ' + falta(r.fim) : 'Encerrou ' + data(r.fim)),
+        h('div', null, 'Maior lance ', h('b', null, brl(r.maior_lance)), r.compre_ja ? h('span', { class: 'mu' }, ' · compre já ' + brl(r.compre_ja)) : null,
+          r.vencedor ? h('span', { class: 'mu' }, ' · comprador: ' + r.vencedor) : null, r.fechada_em ? h('span', { class: 'pill ok', style: 'margin-left:6px' }, 'fechado') : null),
+        acoes));
+    });
+  }
+
+  async function telaHistorico(id, nome) {
+    const hist = await rpc('car_repasse_historico', { p_disputa: id });
+    limpa(); $app.append(h('button', { class: 'sec', onclick: () => ir(st.aba === 'rede' ? 'rede' : 'repasse') }, '← Voltar'),
+      h('h2', null, 'Lances — ' + nome), h('p', { class: 'mu' }, 'Registro permanente: nenhum lance pode ser alterado ou apagado.'));
+    if (!hist.length) $app.append(h('div', { class: 'card mu' }, 'Nenhum lance ainda.'));
+    hist.forEach((x) => $app.append(h('div', { class: 'card row' }, h('span', null, x.rotulo), h('b', { style: 'flex:0;white-space:nowrap' }, brl(x.valor)), h('span', { class: 'mu', style: 'flex:0;white-space:nowrap' }, data(x.criado_em)))));
+  }
+
+  async function telaRede() {
+    const eu = await rpc('car_meu_lojista', {});
+    $app.append(h('h2', null, 'Rede de repasse'));
+    if (!eu) {
+      const cnpj = h('input', { inputmode: 'numeric', placeholder: 'só números' }), razao = h('input', { placeholder: 'razão social', value: st.rev ? st.rev.nome : '' });
+      const cid = h('input', { placeholder: 'Araraquara' }), uf = h('input', { placeholder: 'SP', maxlength: '2' });
+      return $app.append(h('div', { class: 'card' }, h('h3', null, 'Cadastrar sua loja na rede'),
+        h('p', { class: 'mu' }, 'A rede é só entre empresas: entram lojas com CNPJ verificado pela A8. Ao enviar, você aceita o regulamento da rede.'),
+        campo('CNPJ', cnpj), campo('Razão social', razao), h('div', { class: 'row' }, campo('Cidade', cid), campo('UF', uf)),
+        h('button', { class: 'pri', style: 'margin-top:12px', onclick: async () => { await rpc('car_lojista_cadastro', { p_cnpj: so(cnpj.value), p_razao: razao.value.trim(), p_cidade: cid.value.trim(), p_uf: uf.value.trim() }); toast('Cadastro enviado para verificação.'); ir('rede'); } }, 'Enviar cadastro')));
+    }
+    if (eu.status !== 'aprovado') return $app.append(h('div', { class: 'card' }, h('b', null, eu.razao_social), h('p', { class: 'mu' }, eu.status === 'pendente' ? 'Cadastro em verificação pela A8. Você recebe acesso aos repasses quando o CNPJ for aprovado.' : 'Cadastro bloqueado na rede. Fale com a A8.')));
+    const lista = await rpc('car_rede', {});
+    $app.append(h('p', { class: 'mu' }, eu.razao_social + ' · ' + lista.length + ' carros em repasse agora'));
+    if (!lista.length) $app.append(h('div', { class: 'card mu' }, 'Nenhum carro em repasse agora.'));
+    lista.forEach((r) => {
+      const v = h('input', { inputmode: 'numeric', placeholder: 'mín. ' + brl(r.proximo_minimo) });
+      $app.append(h('div', { class: 'card' },
+        r.fotos && r.fotos.length ? h('div', { class: 'capa', style: 'background-image:url("' + encodeURI(r.fotos[0]) + '")' }) : null,
+        h('div', { class: 'row' }, h('b', null, r.carro + (r.ano ? ' ' + r.ano : '')), h('span', { class: 'pill ok', style: 'flex:0;white-space:nowrap' }, falta(r.fim))),
+        h('div', { class: 'mu' }, [km(r.km), r.cor, r.cambio, r.cidade && r.cidade + '/' + r.uf, r.revenda].filter(Boolean).join(' · ')),
+        r.laudo ? h('div', { class: 'mu' }, 'Laudo: ' + r.laudo) : null,
+        h('div', null, 'Maior lance ', h('b', null, brl(r.maior_lance)), ' · ' + r.total_lances + ' lances', r.compre_ja ? h('span', null, ' · compre já ', h('b', null, brl(r.compre_ja))) : null),
+        r.minha ? h('p', { class: 'mu' }, 'Este carro é da sua revenda.') : h('div', { class: 'row', style: 'margin-top:8px' }, v,
+          h('button', { class: 'pri', style: 'flex:0', onclick: async () => {
+            const n = Number(so(v.value)); if (!n) return toast('Digite o valor do lance.');
+            if (!confirmar('Dar lance de ' + brl(n) + '? Lance não pode ser desfeito.')) return;
+            const x = await rpc('car_repasse_lance', { p_disputa: r.id, p_valor: n }); toast(x && x.prorrogada ? 'Lance dado. Prazo prorrogado 2 min.' : 'Lance dado.'); ir('rede');
+          } }, 'Dar lance'),
+          r.compre_ja ? h('button', { class: 'sec', style: 'flex:0', onclick: async () => {
+            if (!confirmar('Comprar já por ' + brl(r.compre_ja) + '? Fecha na hora.')) return;
+            await rpc('car_repasse_comprar', { p_disputa: r.id }); toast('Comprado! A revenda vai fechar o repasse com você.'); ir('rede');
+          } }, 'Compre já') : null),
+        h('button', { class: 'sec', style: 'margin-top:8px', onclick: () => telaHistorico(r.id, r.carro) }, 'Ver lances')));
+    });
+  }
 
   // ---------- leads ----------
   async function telaLeads() {
