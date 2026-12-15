@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A8 Assessor</title>
+<meta name="description" content="A8 Assessor: seu plano, seus números, sua agenda de hoje e seus ajustes. Cada pessoa vê só a própria parte.">
+<meta name="theme-color" content="#0C0C0E">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="A8 Assessor">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--k:#0C0C0E;--k2:#141417;--k3:#1d1d22;--bd:#26262c;--g:#4DFF3B;--m:#A6A6AE;--tx:#fff;--er:#ff5a5a}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}[hidden]{display:none!important}
+body{margin:0;background:var(--k);color:var(--tx);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--k3);position:sticky;top:0;background:rgba(12,12,14,.94);backdrop-filter:blur(8px);z-index:5}
+.lg{font-family:Montserrat,sans-serif;font-weight:900;font-size:22px;letter-spacing:-.5px;line-height:1}.lg span{color:var(--g)}
+.lg small{display:block;font-size:8px;letter-spacing:3px;font-weight:800;color:var(--m);margin-top:2px}
+.pr{font-family:Montserrat,sans-serif;font-weight:800;font-size:13px;border:1px solid var(--g);color:var(--g);border-radius:99px;padding:3px 10px}
+header .sp{flex:1}header .quem{color:var(--m);font-size:12px;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{max-width:860px;margin:0 auto;padding:16px 16px 96px}
+h1,h2,h3{font-family:Montserrat,sans-serif;font-weight:900;line-height:1.15;margin:18px 0 8px}h1{font-size:26px}h2{font-size:20px}h3{font-size:15px;font-weight:800}
+p{margin:6px 0}.mu{color:var(--m);font-size:13px}.ok{color:var(--g)}.er{color:var(--er)}
+.card{background:var(--k2);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
+.card.dest{border-color:var(--g)}
+label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--bd);background:#0f0f12;color:var(--tx);font:inherit}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+button,.bt{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;border:0;padding:12px 14px;text-decoration:none;display:inline-block;text-align:center}
+.pri{background:var(--g);color:#000}.sec{background:#24242a;color:var(--tx)}.lk{background:none;color:var(--g);padding:8px 0}
+button[disabled]{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--k2);border:1px solid var(--bd);border-radius:14px;padding:14px}.kpi b{display:block;font-family:Montserrat,sans-serif;font-size:22px;font-weight:900}.kpi span{color:var(--m);font-size:12px}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--m);white-space:nowrap}.pill.ok{color:var(--g);border-color:var(--g)}
+.lin{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:10px 0;border-top:1px solid var(--k3)}.lin:first-child{border-top:0}.lin>div{flex:1;min-width:0}
+ul{margin:8px 0;padding-left:18px}li{margin:4px 0}
+.preco{font-family:Montserrat,sans-serif;font-weight:900;font-size:28px}.preco small{font-family:Inter,sans-serif;font-weight:500;font-size:13px;color:var(--m)}
+.cod{font-family:Montserrat,sans-serif;font-weight:900;font-size:24px;letter-spacing:3px;color:var(--g)}
+.link{word-break:break-all;background:#0f0f12;border:1px dashed var(--bd);border-radius:10px;padding:10px;font-size:13px}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0f0f12;border-top:1px solid var(--k3);overflow-x:auto;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;min-width:60px;background:none;color:var(--m);border-radius:0;padding:13px 6px;font-size:12px}.tabs button.on{color:var(--g);box-shadow:inset 0 2px 0 var(--g)}
+.toast{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 14px;border-radius:10px;font-weight:600;z-index:9;max-width:92%}
+.demo{background:var(--g);color:#000;text-align:center;font-weight:600;font-size:12px;padding:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chip{background:#0f0f12;border:1px solid var(--bd);color:var(--m);border-radius:99px;padding:7px 14px;font-size:13px;font-weight:500}.chip.on{border-color:var(--g);color:var(--g)}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tx);margin:0}.chk input{width:18px;height:18px;flex:0 0 18px;padding:0;accent-color:var(--g)}
+.chips .chk{background:#0f0f12;border:1px solid var(--bd);border-radius:99px;padding:7px 12px;font-size:13px}
+.g3{display:grid;grid-template-columns:1fr 1.5fr 1.3fr;gap:8px}
+.av{flex:0 0 64px;width:64px;height:64px;border-radius:50%;background:#0f0f12;border:2px solid var(--g);display:flex;align-items:center;justify-content:center;font-family:Montserrat,sans-serif;font-weight:900;font-size:24px;color:var(--g);overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}
+button.pq{flex:0 0 auto;padding:8px 12px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 4px;border-top:1px solid var(--k3)}th{color:var(--m);font-weight:500;font-size:12px;border-top:0}td.n,th.n{text-align:right}
+</style>
+</head>
+<body>
+<div class="demo" id="faixa" hidden>Demonstração: dados de exemplo, nada aqui é real.</div>
+<header><div class="lg">A<span>8</span><small>COMPANY</small></div><span class="pr">Assessor</span><span class="sp"></span><span class="quem" id="quem"></span><button class="sec" id="sair" hidden>Sair</button></header>
+<main id="app"><p class="mu">Carregando…</p></main>
+<nav class="tabs" id="tabs" hidden></nav>
+<noscript><p style="padding:16px">Este aplicativo precisa do JavaScript ligado.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
