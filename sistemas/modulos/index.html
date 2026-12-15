@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Módulos A8 | sistemas prontos para a sua empresa | A8 Company</title>
+<meta name="description" content="Todos os módulos A8: financeiro, CRM, assessor no WhatsApp, nota fiscal, agenda, ponto e muito mais. Cada módulo nasceu numa empresa real e vem com a marca da sua empresa.">
+<link rel="canonical" href="https://a8company.com.br/sistemas/modulos/">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bk:#0C0C0E;--bk2:#141417;--g:#4DFF3B;--w:#fff;--mu:#A6A6AE;--am:#FFD166}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bk);color:var(--w);font-family:Inter,system-ui,sans-serif;line-height:1.6}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:Montserrat,sans-serif;line-height:1.15}
+header{border-bottom:1px solid #1d1d22}
+header .wrap{display:flex;justify-content:space-between;align-items:center;height:72px}
+header b{font-family:Montserrat;letter-spacing:.25em;font-size:12px;color:var(--mu)}
+section{padding:48px 0}
+h1{font-size:clamp(30px,5vw,46px)}
+h2{font-size:22px;margin:36px 0 14px}
+.lead{color:var(--mu);max-width:720px;margin-top:14px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.filtros button{background:var(--bk2);color:var(--mu);border:1px solid #26262c;border-radius:99px;padding:8px 14px;font:500 13px Inter,sans-serif;cursor:pointer}
+.filtros button.on{color:var(--bk);background:var(--g);border-color:var(--g)}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.p{background:var(--bk2);border:1px solid #1d1d22;border-radius:18px;padding:22px;display:flex;flex-direction:column}
+.p h3{font-size:18px;margin:10px 0 6px}
+.p p{color:var(--mu);font-size:14px;flex:1}
+.st{font-size:11px;padding:3px 10px;border-radius:99px;border:1px solid #333;color:var(--mu)}
+.st.Pronto{color:var(--g);border-color:var(--g)}
+.st.Piloto{color:var(--am);border-color:var(--am)}
+.pilar{font-size:11px;color:#6c6c74;margin-left:8px}
+.preco{margin:12px 0 4px;font-weight:600}
+.preco small{display:block;color:var(--mu);font-weight:400;font-size:12px}
+.acoes{margin-top:12px;display:flex;gap:14px;flex-wrap:wrap}
+.lk{color:var(--g);font-weight:600;font-size:14px}
+.regra{background:var(--bk2);border-left:3px solid var(--g);padding:16px 20px;border-radius:10px;margin-top:22px;color:var(--mu);font-size:14px}
+.vazio{color:var(--mu)}
+footer{color:#6c6c74;font-size:12px;padding:30px 0;border-top:1px solid #1d1d22}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/"><b>A8 COMPANY</b></a><a class="lk" href="/diagnostico/">Diagnóstico grátis →</a></div></header>
+<main><section><div class="wrap">
+<h1>Módulos A8: sistemas que já rodam em empresas reais.</h1>
+<p class="lead">Cada módulo nasceu dentro de uma empresa do grupo e virou produto da A8. Você liga só o que precisa, com a marca da sua empresa, e seus dados ficam separados dos de qualquer outro cliente.</p>
+<div class="regra">Comece pequeno: ligue um módulo, teste e vá somando. Contrato, suporte e atualizações são da A8.</div>
+<div class="filtros" id="filtros"></div>
+<div id="lista"><p class="vazio" style="margin-top:30px">Carregando módulos…</p></div>
+</div></section></main>
+<footer><div class="wrap">A8 Company · a empresa por trás da sua empresa</div></footer>
+<script>
+// Lista viva: vem do catálogo do sistema da A8 (função pública a8_catalogo). Mudou o módulo, a página muda sozinha.
+const URL_SB = 'https://koxormltidkmdwxgqbsm.supabase.co';
+const CHAVE = 'sb_publishable_J7Ps1yZ4BPvFMof7coAAuQ_xO4I5QIe';
+const WA = 'https://wa.me/5516996381102?text=';
+const ORDEM = ['Pronto', 'Piloto', 'Em breve'];
+const TITULO = { 'Pronto': 'Prontos', 'Piloto': 'Em piloto', 'Em breve': 'Em breve' };
+let modulos = [], pilarAtivo = 'Todos';
+
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function brl(v) { return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+
+function card(m) {
+  const c = el('div', 'p');
+  const topo = el('div');
+  topo.append(el('span', 'st ' + m.situacao.replace(' ', ''), m.situacao), el('span', 'pilar', m.pilar));
+  c.append(topo, el('h3', null, m.nome), el('p', null, m.descricao));
+  if (m.preco) {
+    const pr = el('div', 'preco', brl(m.preco) + '/mês');
+    if (m.unidade) pr.append(el('small', null, m.unidade));
+    c.append(pr);
+  }
+  const ac = el('div', 'acoes');
+  if (m.pagina) { const a = el('a', 'lk', 'Ver como funciona →'); a.href = m.pagina; ac.append(a); }
+  const w = el('a', 'lk', m.situacao === 'Em breve' ? 'Quero saber quando sair →' : 'Conversar →');
+  w.href = WA + encodeURIComponent('Olá, vim pelo site e quero conhecer o módulo ' + m.nome + ' da A8');
+  w.target = '_blank'; w.rel = 'noopener';
+  ac.append(w); c.append(ac);
+  return c;
+}
+
+function desenhar() {
+  const lista = document.getElementById('lista'); lista.textContent = '';
+  const vis = modulos.filter(m => pilarAtivo === 'Todos' || m.pilar === pilarAtivo);
+  ORDEM.forEach(s => {
+    const grupo = vis.filter(m => m.situacao === s);
+    if (!grupo.length) return;
+    lista.append(el('h2', null, TITULO[s] + ' (' + grupo.length + ')'));
+    const g = el('div', 'grade'); grupo.forEach(m => g.append(card(m))); lista.append(g);
+  });
+  if (!vis.length) lista.append(el('p', 'vazio', 'Nenhum módulo neste pilar ainda.'));
+}
+
+function filtros() {
+  const f = document.getElementById('filtros');
+  const pilares = ['Todos', ...new Set(modulos.map(m => m.pilar))];
+  pilares.forEach(p => {
+    const b = el('button', p === pilarAtivo ? 'on' : '', p);
+    b.onclick = () => { pilarAtivo = p; [...f.children].forEach(x => x.classList.toggle('on', x === b)); desenhar(); };
+    f.append(b);
+  });
+}
+
+fetch(URL_SB + '/rest/v1/rpc/a8_catalogo', { method: 'POST', headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: '{}' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(j => { modulos = j; filtros(); desenhar(); })
+  .catch(() => {
+    const l = document.getElementById('lista'); l.textContent = '';
+    const p = el('p', 'vazio', 'Não foi possível carregar a lista agora. ');
+    const a = el('a', 'lk', 'Fale com a gente no WhatsApp →'); a.href = WA + encodeURIComponent('Olá, quero conhecer os módulos da A8');
+    p.append(a); l.append(p);
+  });
+</script>
+</body>
+</html>
