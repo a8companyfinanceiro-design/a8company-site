@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de planos A8 · monte o seu plano | A8 Company</title>
+<meta name="description" content="Escolha os sistemas da A8 que a sua empresa precisa e veja na hora o valor mensal do seu plano.">
+<link rel="canonical" href="https://a8company.com.br/calculadora/">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{--k:#0C0C0E;--k2:#141417;--g:#4DFF3B;--m:#A6A6AE}*{box-sizing:border-box;margin:0;padding:0}body{background:var(--k);color:#fff;font-family:Inter,system-ui,sans-serif;line-height:1.55}a{color:inherit;text-decoration:none}.w{max-width:1100px;margin:0 auto;padding:0 20px}h1,h2,h3{font-family:Montserrat,sans-serif;line-height:1.1}header{border-bottom:1px solid #1d1d22}header .w{display:flex;justify-content:space-between;align-items:center;height:64px}.lg{font-family:Montserrat;font-weight:900;font-size:24px}.lg span{color:var(--g)}header nav a{color:var(--m);font-size:14px;margin-left:18px}
+.hero{padding:56px 0 24px}h1{font-size:clamp(30px,5vw,52px);font-weight:900}.hero p{color:var(--m);font-size:18px;max-width:680px;margin-top:14px}
+.grid{display:grid;grid-template-columns:1fr 340px;gap:22px;padding:20px 0 80px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.p{background:var(--k2);border:1px solid #23232a;border-radius:16px;padding:18px;margin-bottom:12px;display:flex;gap:14px;cursor:pointer;transition:.15s}.p:hover{border-color:#3a3a42}.p.on{border-color:var(--g);background:#101a10}
+.p input[type=checkbox]{width:22px;height:22px;accent-color:var(--g);margin-top:3px;flex:none}.p h3{font-size:18px}.p .r{color:var(--m);font-size:14px;margin:4px 0}.p ul{margin:8px 0 0 18px;color:#cfcfd4;font-size:14px}.p .pr{font-family:Montserrat;font-weight:800;color:var(--g);white-space:nowrap}.p .un{color:var(--m);font-size:12px}
+.q{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--m)}.q input{width:70px;padding:6px 8px;border-radius:8px;border:1px solid #333;background:#0f0f12;color:#fff}
+.tot{position:sticky;top:16px;background:#101a10;border:1px solid #1f3a1c;border-radius:18px;padding:22px;height:fit-content}.tot h2{font-size:20px;margin-bottom:12px}.tot .v{font-family:Montserrat;font-weight:900;font-size:40px;color:var(--g)}.tot li{list-style:none;display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px solid #1f2a1f}.tot small{color:var(--m);display:block;margin-top:10px}
+.b{display:block;text-align:center;background:var(--g);color:var(--k);font-family:Montserrat;font-weight:800;padding:14px;border-radius:999px;margin-top:16px;border:0;width:100%;font-size:16px;cursor:pointer}.b[disabled]{opacity:.4;cursor:not-allowed}
+footer{border-top:1px solid #1d1d22;padding:24px 0;color:var(--m);font-size:13px}</style></head><body>
+<header><div class="w"><a class="lg" href="/">A<span>8</span></a><nav><a href="/sistemas/modulos/">Módulos</a><a href="/diagnostico/">Diagnóstico</a></nav></div></header>
+<section class="hero"><div class="w"><h1>Monte o seu plano A8.</h1><p>Marque os sistemas que fazem sentido para a sua empresa e veja o valor do mês na hora. Depois é só mandar para a gente no WhatsApp.</p></div></section>
+<div class="w grid"><div id="lista"><p style="color:var(--m)">Carregando os sistemas…</p></div>
+<aside class="tot"><h2>Seu plano</h2><ul id="itens"><li style="color:var(--m)">Nenhum sistema marcado ainda.</li></ul><div style="margin-top:14px;color:var(--m);font-size:13px">Total por mês</div><div class="v" id="total">R$ 0</div><small id="obs">Valores mensais aprovados pela A8. Implantação, quando houver, é combinada na proposta.</small><button class="b" id="quero" disabled>Quero esse plano no WhatsApp →</button><small>Este site não guarda seus dados: a escolha vai só na mensagem do WhatsApp.</small></aside></div>
+<footer><div class="w">© 2026 A8 Company · <a href="/" style="color:var(--g)">a8company.com.br</a></div></footer>
+<script>
+(function(){
+  const URL_SB='https://koxormltidkmdwxgqbsm.supabase.co', CHAVE='sb_publishable_J7Ps1yZ4BPvFMof7coAAuQ_xO4I5QIe', WA='5516996381102';
+  const brl=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // Mínimos conhecidos que a unidade de preço descreve (ex.: A8 Ponto "mínimo R$ 49")
+  const minimo=u=>{const m=/m[ií]nimo\s*R\$\s*([\d.,]+)/i.exec(u||'');return m?Number(m[1].replace('.','').replace(',','.')):0;};
+  const porQtd=u=>/por (usu[aá]rio|colaborador|pessoa|caixa|marca|empresa)/i.test(u||'');
+  const rotQtd=u=>{const m=/por (usu[aá]rio|colaborador|pessoa|caixa|marca|empresa)/i.exec(u||'');return m?({usuario:'usuários','usuário':'usuários',colaborador:'colaboradores',pessoa:'pessoas',caixa:'caixas',marca:'marcas',empresa:'empresas'}[m[1].toLowerCase()]||'quantidade'):'';};
+  let prods=[], sel={};
+  async function rpc(n){const r=await fetch(URL_SB+'/rest/v1/rpc/'+n,{method:'POST',headers:{apikey:CHAVE,'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw new Error(r.status);return r.json();}
+  async function carregar(){
+    try{ prods=await rpc('a8_calculadora'); }
+    catch(e){ prods=(await rpc('a8_catalogo')).filter(p=>p.preco>0).map(p=>({codigo:p.codigo,nome:p.nome,resumo:p.descricao,entregas:'',preco:p.preco,unidade:p.unidade,pagina:p.pagina})); }
+    desenhar();
+  }
+  function linha(p){const q=sel[p.codigo]||1, base=Number(p.preco)*(porQtd(p.unidade)?q:1);return Math.max(base,minimo(p.unidade));}
+  function desenhar(){
+    const L=document.getElementById('lista');
+    if(!prods.length){L.innerHTML='<p style="color:var(--m)">Não consegui carregar os sistemas agora. Chame a A8 no WhatsApp.</p>';return;}
+    L.innerHTML=prods.map(p=>{const on=p.codigo in sel, ent=(p.entregas||'').split(';').map(s=>s.trim()).filter(Boolean);
+      return '<label class="p'+(on?' on':'')+'" data-c="'+esc(p.codigo)+'"><input type="checkbox"'+(on?' checked':'')+'><div style="flex:1"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>'+esc(p.nome)+'</h3><div style="text-align:right"><div class="pr">'+brl(p.preco)+'/mês</div><div class="un">'+esc(p.unidade)+'</div></div></div><p class="r">'+esc(p.resumo)+'</p>'+(ent.length?'<ul>'+ent.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>':'')+(p.pagina?'<a href="'+esc(p.pagina)+'" style="color:var(--g);font-size:13px" onclick="event.stopPropagation()">Ver detalhes →</a>':'')+(on&&porQtd(p.unidade)?'<div class="q">'+rotQtd(p.unidade)+': <input type="number" min="1" value="'+(sel[p.codigo]||1)+'"></div>':'')+'</div></label>';}).join('');
+    L.querySelectorAll('.p').forEach(el=>{const c=el.dataset.c;
+      el.querySelector('input[type=checkbox]').onchange=e=>{if(e.target.checked)sel[c]=1;else delete sel[c];desenhar();};
+      const q=el.querySelector('.q input'); if(q){q.onclick=e=>e.stopPropagation();q.oninput=e=>{sel[c]=Math.max(1,parseInt(e.target.value)||1);somar();};}
+    });
+    somar();
+  }
+  function somar(){
+    const esc2=prods.filter(p=>p.codigo in sel), I=document.getElementById('itens');
+    I.innerHTML=esc2.length?esc2.map(p=>'<li><span>'+esc(p.nome)+(porQtd(p.unidade)?' × '+sel[p.codigo]:'')+'</span><b>'+brl(linha(p))+'</b></li>').join(''):'<li style="color:var(--m)">Nenhum sistema marcado ainda.</li>';
+    const t=esc2.reduce((s,p)=>s+linha(p),0); document.getElementById('total').textContent=brl(t);
+    const b=document.getElementById('quero'); b.disabled=!esc2.length;
+    b.onclick=()=>{const msg='Olá! Montei meu plano na calculadora da A8:\n'+esc2.map(p=>'• '+p.nome+(porQtd(p.unidade)?' ('+sel[p.codigo]+' '+rotQtd(p.unidade)+')':'')+': '+brl(linha(p))).join('\n')+'\nTotal: '+brl(t)+'/mês\nPode me mandar a proposta?';window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank','noopener');};
+  }
+  carregar();
+})();
+</script></body></html>
