@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /assessor-app/
+Sitemap: https://a8company.com.br/sitemap.xml
