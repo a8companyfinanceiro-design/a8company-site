@@ -1,0 +1,19 @@
+{
+ "name": "A8 Company",
+ "short_name": "A8",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#0D0C0F",
+ "theme_color": "#0D0C0F",
+ "lang": "pt-BR",
+ "description": "A8 Company — consultoria com implantação: gestão, marketing, comercial, financeiro, tecnologia, contábil, jurídico e RH.",
+ "icons": [
+  {
+   "src": "/icone-a8.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any maskable"
+  }
+ ]
+}
