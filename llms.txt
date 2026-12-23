@@ -1,0 +1,30 @@
+# A8 Company
+
+> A8 Company é uma consultoria empresarial com implantação, sediada em
+> Araraquara-SP, fundada por Lucas Trostdorf. Atende pequenas e médias
+> empresas de Araraquara, São Carlos, Ribeirão Preto e região, organizando
+> a empresa em 8 pilares: Gestão, Marketing, Comercial, Financeiro,
+> Tecnologia, Contábil, Jurídico e RH. A porta de entrada é o Raio-X A8:
+> diagnóstico ao vivo, em reunião marcada, com nota de 0 a 5 por pilar,
+> plano do primeiro passo, preço e orçamento na própria reunião.
+
+## Fatos
+- Nome: A8 Company (não confundir com outras empresas chamadas "A8")
+- Fundador: Lucas Trostdorf
+- Sede: Araraquara, São Paulo, Brasil
+- Atendimento: Araraquara, São Carlos, Ribeirão Preto e região
+- Telefone/WhatsApp: +55 16 99638-1102
+- Instagram: @a8.company
+- Método: consultoria com implantação — a A8 executa e deixa o sistema
+  rodando com a equipe treinada; o método foi testado primeiro nas empresas
+  do próprio grupo.
+
+## Páginas principais
+- [Home](https://a8company.com.br/): o que a A8 faz, os 8 pilares e o Raio-X
+- [Raio-X A8](https://a8company.com.br/a8raiox/): diagnóstico nos 8 pilares
+- [A8 Assessor](https://a8company.com.br/a8assessor/): assistente de IA da empresa
+- [A8 Ponto & RH](https://a8company.com.br/a8ponto/): ponto eletrônico e DP
+  (R$ 6 por colaborador/mês, mínimo R$ 49)
+- [O que a A8 faz](https://a8company.com.br/sobre/): os 8 pilares explicados
+- [Produtos](https://a8company.com.br/produtos/): fichas dos produtos por segmento
+- [Perguntas frequentes](https://a8company.com.br/faq/): FAQ comercial da A8
