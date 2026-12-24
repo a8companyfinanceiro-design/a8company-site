@@ -1,0 +1,9 @@
+Voz do Jarvis (A8 Assessor) — arquivos da voz "Faber", português do Brasil, masculina.
+Usados pelo app em a8assessor.a8company.com.br (modo voz). A fala é gerada no aparelho do usuário; nada do que é falado passa por aqui.
+
+Origem e licenças
+- pt_BR-faber-medium.onnx (em 3 partes .p1 .p2 .p3) e .onnx.json: projeto Piper, repositório rhasspy/piper-voices (Hugging Face). Dados de treino com licença CC0 (ver MODEL_CARD).
+- piper_phonemize.data / .wasm: pacote npm @diffusionstudio/piper-wasm 1.0.0 (MIT), que embute o espeak-ng (GPL-3.0). [VALIDAR com o jurídico o uso em produto comercial.]
+- ort-wasm-simd.wasm: pacote npm onnxruntime-web 1.18.0 (MIT, Microsoft).
+
+Para juntar o modelo: cat pt_BR-faber-medium.onnx.p1 .p2 .p3 > pt_BR-faber-medium.onnx
