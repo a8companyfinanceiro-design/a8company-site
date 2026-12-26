@@ -52,11 +52,11 @@ footer{border-top:1px solid #1d1d22;padding:30px 0;color:var(--m);font-size:13px
 </form>
 
 <div class="ok" id="ok" aria-live="polite">
-  <h2>Falta só um passo! ✅</h2>
+  <h2 id="okt">Falta só um passo! ✅</h2>
   <p id="okmsg"></p>
   <div class="cod" id="cod"></div>
   <a class="b" id="wa" href="#" target="_blank" rel="noopener">Abrir o WhatsApp e ativar →</a>
-  <p style="font-size:13px;color:var(--m);margin-top:16px">O WhatsApp abre com a mensagem pronta. É só enviar.</p>
+  <p id="okd" style="font-size:13px;color:var(--m);margin-top:16px">O WhatsApp abre com a mensagem pronta. É só enviar.</p>
 </div>
 </div></main>
 <footer><div class="w">A8 Company · <a href="/sistemas/assessor/termos/">Termos</a> · <a href="/sistemas/assessor/privacidade/">Privacidade</a></div></footer>
@@ -80,6 +80,7 @@ footer{border-top:1px solid #1d1d22;padding:30px 0;color:var(--m);font-size:13px
         document.getElementById("okmsg").textContent=j.mensagem||"";
         document.getElementById("cod").textContent=j.codigo?("ATIVAR "+j.codigo):"";
         if(j.whatsapp)document.getElementById("wa").href=j.whatsapp;else document.getElementById("wa").style.display="none";
+        if(!j.codigo){document.getElementById("okt").textContent=j.whatsapp?"Tudo certo":"Cadastro recebido ✅";document.getElementById("okd").style.display="none";}
         window.scrollTo(0,0);
       })
       .catch(function(){msg.textContent="Sem conexão agora. Tente de novo em instantes.";msg.className="msg erro";})
